@@ -1,6 +1,11 @@
 import { useState, useEffect, useRef } from 'react'
 import './App.css'
 
+const ALLOWED_IMAGE_TYPES = [
+  'image/jpeg', 'image/png', 'image/webp'
+]
+
+const MAX_IMAGE_SIZE = 10 * 1024 * 1024
 function App() {
 
   const [height, setHeight] = useState('187')
@@ -14,6 +19,44 @@ function App() {
 
   const resultRef = useRef(null)
 
+  const [frontPreview, setFrontPreview] = useState(null)
+  const [sidePreview, setSidePreview] = useState(null)
+
+  const [frontImageError, setFrontImageError] = useState('')
+  const [sideImageError, setSideImageError] = useState('')
+
+  const [isSubmitting, setIsSubmitting] = useState(false)
+  const [submitError, setSubmitError] = useState('')
+
+  useEffect(() => {
+    if (!frontImage) {
+      setFrontPreview(null)
+      return
+    }
+
+    const objectUrl = URL.createObjectURL(frontImage)
+
+    setFrontPreview(objectUrl)
+    return () => {
+      URL.revokeObjectURL(objectUrl)
+    }
+  }, [frontImage])
+
+  useEffect(() => {
+    if (!sideImage) {
+      setSidePreview(null)
+      return
+    }
+
+    const objectUrl = URL.createObjectURL(sideImage)
+
+    setSidePreview(objectUrl)
+
+    return () => {
+      URL.revokeObjectURL(objectUrl)
+    }
+  }, [sideImage])
+
   useEffect(() => {
     if (submittedData && resultRef.current) {
       resultRef.current.scrollIntoView({
@@ -23,8 +66,45 @@ function App() {
     }
   }, [submittedData])
 
-  function handleSubmit(event) {
+  function validateImage(file) {
+    if (!ALLOWED_IMAGE_TYPES.includes(file.type)) {
+      return "JPEG, PNG, WebP 이미지만 선택할 수 있습니다."
+    }
+
+    if (file.size > MAX_IMAGE_SIZE) {
+      return '이미지 크기는 10MB 이하여야 합니다.'
+    }
+  }
+
+  function handleImageChange(event, setImage, setError) {
+    const file = event.target.files?.[0] ?? null
+
+    if (!file) {
+      setImage(null)
+      setError('')
+      return
+    }
+
+    const errorMessage = validateImage(file)
+
+    if (errorMessage) {
+      setImage(null)
+      setError(errorMessage)
+      event.target.value = ''
+      return
+    }
+
+    setImage(file)
+    setError('')
+  }
+
+  async function handleSubmit(event) {
     event.preventDefault()
+
+    if (!frontImage || !sideImage) {
+      setSubmitError('정면과 측면 사진을 모두 선택해주세요.')
+      return
+    }
     const registrationData = {
       height: Number(height),
       weight: Number(weight),
@@ -33,10 +113,51 @@ function App() {
       sideImage,
     }
 
-    setSubmittedData(registrationData)
+    const formData = new FormData()
 
-    console.log('등록 정보:', registrationData)
+    formData.append('height', height)
+    formData.append('weight', weight)
+
+    if (waist) {
+      formData.append('waist', waist)
+    }
+
+    formData.append('front_image', frontImage)
+    formData.append('side_image', sideImage)
+
+    setIsSubmitting(true)
+    setSubmitError('')
+
+    try {
+      const response = await fetch(
+        'http://127.0.0.1:8000/body-analysis',
+        {
+          method: 'POST',
+          body: formData
+        }
+      )
+
+      const result = await response.json()
+
+      if (!response.ok) {
+        console.error('FastAPI 오류 응답:', result)
+        throw new Error('등록 요청에 실패했습니다.')
+      }
+
+      console.log('FastAPI 응답:', result)
+      setSubmittedData(registrationData)
+    } catch (error) {
+      console.error('API 호출 오류:', error)
+
+      setSubmitError(
+        error instanceof Error
+          ? error.message : '알 수 없는 오류가 발생했습니다.',
+      )
+    } finally {
+      setIsSubmitting(false)
+    }
   }
+
   return (
     <main className="app">
       <header className="hero">
@@ -139,16 +260,27 @@ function App() {
                 type="file"
                 accept="image/jpeg,image/png,image/webp"
                 onChange={(event) => {
-                  const file = event.target.files?.[0] ?? null
-                  setFrontImage(file)
+                  handleImageChange(event, setFrontImage, setFrontImageError)
                 }}
                 required />
+
+              {frontImageError && (
+                <p className="file-error" role="alert">
+                  {frontImageError}
+                </p>
+              )}
+              {frontPreview && (
+                <div className="image-preview">
+                  <img src={frontPreview} alt="선택한 사진 미리보기" />
+                </div>
+              )}
               <p className="file-name">
                 {frontImage ? frontImage.name : '선택된 파일이 없습니다.'}
               </p>
             </div>
+
             <div className="upload-field">
-              <label htmlFor="front-image">측면 사진 <span>필수</span></label>
+              <label htmlFor="side-image">측면 사진 <span>필수</span></label>
               <p className="upload-guide">몸을 90도로 돌리고 전신이 나오게 촬영해주세요.</p>
               <input
                 id="side-image"
@@ -156,10 +288,23 @@ function App() {
                 type="file"
                 accept="image/jpeg,image/png,image/webp"
                 onChange={(event) => {
-                  const file = event.target.files?.[0] ?? null
-                  setSideImage(file)
+                  handleImageChange(
+                    event,
+                    setSideImage,
+                    setSideImageError,
+                  )
                 }}
                 required />
+              {sideImageError && (
+                <p className="file-error" role="alert">
+                  {sideImageError}
+                </p>
+              )}
+              {sidePreview && (
+                <div className="image-preview">
+                  <img src={sidePreview} alt="선택한 사진 미리보기" />
+                </div>
+              )}
               <p className="file-name">
                 {sideImage
                   ? sideImage.name
@@ -170,13 +315,19 @@ function App() {
           </div>
 
 
-          <button className="registration-button" type="submit">
-            등록
+          <button className="registration-button" type="submit"
+            disabled={isSubmitting}
+          >
+            {isSubmitting ? '등록 중...' : '등록'}
           </button>
+          {submitError && (
+            <p className="submit-error" role="alert">
+              {submitError}
+            </p>
+          )}
         </section>
 
       </form>
-
 
 
       {submittedData && (

@@ -162,6 +162,12 @@
   outline-offset: 3px;
 }
 
+.registration-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+  transform: none;
+}
+
 @media (max-width: 640px) {
   .app {
     padding: 48px 16px;
@@ -221,7 +227,13 @@
   padding-left: 20px;
   line-height: 1.7;
 }
-
+.submit-error {
+  margin: 16px 0 0;
+  color: #d92d20;
+  font-size: 14px;
+  font-weight: 600;
+  text-align: center;
+}
 .upload-section {
   width: 100%;
   max-width: 760px;
@@ -332,4 +344,31 @@
 
 .submitted-data {
   scroll-margin-top: 24px;
+}
+
+.image-preview {
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+
+  width: 50%;
+  aspect-ratio: 3 / 4;
+
+  border: 1px solid #e4e7ec;
+  border-radius: 16px;
+  background-color: #f5f7fb;
+}
+
+.image-preview img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.file-error {
+  margin: 0;
+  color: #d92d20;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.5;
 }
