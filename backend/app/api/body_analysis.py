@@ -6,22 +6,23 @@ from fastapi import (
     UploadFile,
 )
 
+from app.services.image_quality_service import (
+    analyze_image_quality,
+)
 from app.services.image_service import (
     decode_image_bytes,
     get_image_info,
     resize_for_analysis,
 )
-
-from app.services.image_quality_service import (
-    analyze_image_quality,
-)
-
-from app.services.pose_service import detect_pose
-
 from app.services.measurement_service import (
     calculate_pixel_scale,
     estimate_waist_circumference,
 )
+from app.services.pose_quality_service import (
+    analyze_front_pose_quality,
+    analyze_side_pose_quality,
+)
+from app.services.pose_service import detect_pose
 
 router = APIRouter(
     prefix="/body-analysis",
@@ -96,10 +97,17 @@ async def analyze_body(
         side_quality = analyze_image_quality(side_for_analysis)
 
         front_pose = detect_pose(front_for_analysis)
+
+        front_pose_quality = analyze_front_pose_quality(
+            front_pose,
+        )
+
         side_pose = detect_pose(
             side_for_analysis,
             waist_ratio=front_pose.get("waist_ratio"),
         )
+
+        side_pose_quality = analyze_side_pose_quality(side_pose)
 
         front_scale = calculate_pixel_scale(height, front_pose["segmentation"], "정면")
 
@@ -139,6 +147,7 @@ async def analyze_body(
                 "original": get_image_info(front),
                 "analysis": get_image_info(front_for_analysis),
                 "quality": front_quality,
+                "pose_quality": front_pose_quality,
                 "pose": front_pose,
                 "scale": front_scale,
             },
@@ -148,6 +157,7 @@ async def analyze_body(
                 "original": get_image_info(side),
                 "analysis": get_image_info(side_for_analysis),
                 "quality": side_quality,
+                "pose_quality": side_pose_quality,
                 "pose": side_pose,
                 "scale": side_scale,
             },

@@ -280,7 +280,7 @@ function App() {
 
             <div className="upload-field">
               <label htmlFor="side-image">측면 사진 <span>필수</span></label>
-              <p className="upload-guide">몸을 90도로 돌리고 전신이 나오게 촬영해주세요.</p>
+              <p className="upload-guide">몸을 90도로 돌리고 전신이 나오게 촬영해주세요. 양팔을 앞으로 들어 허리를 가리지 않게 해주세요.</p>
               <input
                 id="side-image"
                 name="sideImage"
