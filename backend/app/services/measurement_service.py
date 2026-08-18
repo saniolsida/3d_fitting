@@ -1,3 +1,49 @@
+import math
+
+
+def estimate_waist_circumference(
+    front_waist: dict | None,
+    side_waist: dict | None,
+    front_scale: dict,
+    side_scale: dict,
+    provided_waist_cm: float | None = None,
+) -> dict:
+    """정면 폭과 측면 깊이를 이용해 허리 둘레를 측정한다."""
+
+    if front_waist is None:
+        raise ValueError("정면 사진에서 허리 폭을 측정할 수 없습니다.")
+
+    if side_waist is None:
+        raise ValueError("측면 사진에서 허리 깊이를 측정할 수 없습니다.")
+
+    front_width_cm = front_waist["width_pixels"] * front_scale["cm_per_pixel"]
+    side_depth_cm = side_waist["width_pixels"] * side_scale["cm_per_pixel"]
+
+    # 타원의 반지름
+    a = front_width_cm / 2
+    b = side_depth_cm / 2
+
+    # 라마누잔 타원 둘레 근사식
+    circumference_cm = math.pi * (3 * (a + b) - math.sqrt((3 * a + b) * (a + 3 * b)))
+
+    result = {
+        "front_width_cm": front_width_cm,
+        "side_depth_cm": side_depth_cm,
+        "estimated_circumference_cm": circumference_cm,
+        "waist_ratio": front_waist.get("ratio"),
+    }
+
+    if provided_waist_cm is not None:
+        difference_cm = circumference_cm - provided_waist_cm
+
+        result["provided_circumference_cm"] = provided_waist_cm
+        result["difference_cm"] = difference_cm
+        result["absolute_error_cm"] = abs(difference_cm)
+        result["error_percent"] = abs(difference_cm) / provided_waist_cm * 100
+
+    return result
+
+
 def calculate_pixel_scale(
     real_height_cm: float,
     segmentation: dict,

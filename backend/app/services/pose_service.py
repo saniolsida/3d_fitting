@@ -5,6 +5,7 @@ import numpy as np
 from app.services.segmentation_service import (
     analyze_segmentation_mask,
     measure_mask_width,
+    find_narrowest_torso_width,
 )
 
 MODEL_PATH = (
@@ -28,7 +29,10 @@ options = PoseLandmarkerOptions(
 landmarker = PoseLandmarker.create_from_options(options)
 
 
-def detect_pose(image_bgr: np.ndarray) -> dict:
+def detect_pose(
+    image_bgr: np.ndarray,
+    waist_ratio: float | None = None,
+) -> dict:
     """OpenCV 이미지를 받아 신체 관절 좌표를 반환한다."""
 
     image_rgb = cv2.cvtColor(image_bgr, cv2.COLOR_BGR2RGB)
@@ -71,20 +75,47 @@ def detect_pose(image_bgr: np.ndarray) -> dict:
 
     hip_center_y = (left_hip.y + right_hip.y) / 2
 
-    waist_ratio = 0.70
-
-    waist_x = shoulder_center_x + (hip_center_x - shoulder_center_x) * waist_ratio
-
-    waist_y = shoulder_center_y + (hip_center_y - shoulder_center_y) * waist_ratio
-
     waist_width = None
+    selected_waist_ratio = waist_ratio
 
     if segmentation_mask is not None:
-        waist_width = measure_mask_width(
-            segmentation_mask,
-            normalized_y=waist_y,
-            normalized_center_x=waist_x,
-        )
+        # 정면처럼 비율이 전달되지 않았다면 자동 탐색한다.
+        if selected_waist_ratio is None:
+            waist_width = find_narrowest_torso_width(
+                segmentation_mask,
+                shoulder_center_x=shoulder_center_x,
+                shoulder_center_y=shoulder_center_y,
+                hip_center_x=hip_center_x,
+                hip_center_y=hip_center_y,
+            )
+
+            if waist_width is not None:
+                selected_waist_ratio = waist_width["ratio"]
+
+        # 자동 탐색도 실패했을 때만 기본값을 사용한다.
+        if selected_waist_ratio is None:
+            selected_waist_ratio = 0.65
+
+        # 자동 탐색 결과가 없다면 지정된 비율로 측정한다.
+        if waist_width is None:
+            waist_x = (
+                shoulder_center_x
+                + (hip_center_x - shoulder_center_x) * selected_waist_ratio
+            )
+
+            waist_y = (
+                shoulder_center_y
+                + (hip_center_y - shoulder_center_y) * selected_waist_ratio
+            )
+
+            waist_width = measure_mask_width(
+                segmentation_mask,
+                normalized_y=waist_y,
+                normalized_center_x=waist_x,
+            )
+
+            if waist_width is not None:
+                waist_width["ratio"] = selected_waist_ratio
     landmarks = [
         {
             "index": index,
@@ -101,6 +132,7 @@ def detect_pose(image_bgr: np.ndarray) -> dict:
         "detected": True,
         "landmarks": landmarks,
         "segmentation": segmentation,
+        "waist_ratio": selected_waist_ratio,
         "widths": {
             "waist": waist_width,
         },

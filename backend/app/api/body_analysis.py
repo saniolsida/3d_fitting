@@ -20,6 +20,7 @@ from app.services.pose_service import detect_pose
 
 from app.services.measurement_service import (
     calculate_pixel_scale,
+    estimate_waist_circumference,
 )
 
 router = APIRouter(
@@ -95,7 +96,10 @@ async def analyze_body(
         side_quality = analyze_image_quality(side_for_analysis)
 
         front_pose = detect_pose(front_for_analysis)
-        side_pose = detect_pose(side_for_analysis)
+        side_pose = detect_pose(
+            side_for_analysis,
+            waist_ratio=front_pose.get("waist_ratio"),
+        )
 
         front_scale = calculate_pixel_scale(height, front_pose["segmentation"], "정면")
 
@@ -104,6 +108,15 @@ async def analyze_body(
             side_pose["segmentation"],
             "측면",
         )
+
+        waist_measurement = estimate_waist_circumference(
+            front_waist=front_pose["widths"]["waist"],
+            side_waist=side_pose["widths"]["waist"],
+            front_scale=front_scale,
+            side_scale=side_scale,
+            provided_waist_cm=waist,
+        )
+
     except ValueError as error:
         raise HTTPException(
             status_code=400,
@@ -115,6 +128,9 @@ async def analyze_body(
             "height": height,
             "weight": weight,
             "waist": waist,
+        },
+        "measurements": {
+            "waist": waist_measurement,
         },
         "images": {
             "front": {

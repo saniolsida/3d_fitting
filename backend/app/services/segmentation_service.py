@@ -103,3 +103,51 @@ def measure_mask_width(
             "right": right / (image_width - 1),
         },
     }
+
+
+def find_narrowest_torso_width(
+    segmentation_mask: np.ndarray,
+    shoulder_center_x: float,
+    shoulder_center_y: float,
+    hip_center_x: float,
+    hip_center_y: float,
+    min_ratio: float = 0.55,
+    max_ratio: float = 0.80,
+    sample_count: int = 26,
+) -> dict | None:
+    """어꺠와 골반 사이에서 가장 좁은 몸통 위치를 찾는다."""
+
+    best_measurement = None
+
+    ratios = np.linspace(
+        min_ratio,
+        max_ratio,
+        sample_count,
+    )
+
+    for ratio in ratios:
+        center_x = shoulder_center_x + (hip_center_x - shoulder_center_x) * ratio
+
+        row_y = shoulder_center_y + (hip_center_y - shoulder_center_y) * ratio
+
+        measurement = measure_mask_width(
+            segmentation_mask,
+            normalized_y=row_y,
+            normalized_center_x=center_x,
+        )
+
+        if measurement is None:
+            continue
+
+        candidate = {
+            **measurement,
+            "ratio": float(ratio),
+        }
+
+        if (
+            best_measurement is None
+            or candidate["width_pixels"] < best_measurement["width_pixels"]
+        ):
+            best_measurement = candidate
+
+    return best_measurement
