@@ -60,3 +60,4 @@ htmlcov/
 *.tmp
 *.temp
 
+/backend/.venv-py313-backup/

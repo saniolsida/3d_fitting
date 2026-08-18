@@ -1,11 +1,12 @@
 import { useState, useEffect, useRef } from 'react'
 import './App.css'
-
+import PosePreview from './components/PosePreview'
 const ALLOWED_IMAGE_TYPES = [
   'image/jpeg', 'image/png', 'image/webp'
 ]
 
 const MAX_IMAGE_SIZE = 10 * 1024 * 1024
+
 function App() {
 
   const [height, setHeight] = useState('187')
@@ -145,7 +146,7 @@ function App() {
       }
 
       console.log('FastAPI 응답:', result)
-      setSubmittedData(registrationData)
+      setSubmittedData(result)
     } catch (error) {
       console.error('API 호출 오류:', error)
 
@@ -161,7 +162,7 @@ function App() {
   return (
     <main className="app">
       <header className="hero">
-        <h1 className="eyebrow">3D Body generator</h1>
+        <h1 className="eyebrow">3D Body analysis</h1>
         <h2>사진으로 아바타를 생성하고, 가상 환경에서 옷을 입어보세요.</h2>
         <p className="description">   정면과 측면 사진을 이용해 신체 비율을 분석하고
           3D 아바타를 생성합니다.</p>
@@ -270,9 +271,7 @@ function App() {
                 </p>
               )}
               {frontPreview && (
-                <div className="image-preview">
-                  <img src={frontPreview} alt="선택한 사진 미리보기" />
-                </div>
+                <PosePreview src={frontPreview} alt="선택한 정면 사진 미리보기" pose={submittedData?.images?.front?.pose} />
               )}
               <p className="file-name">
                 {frontImage ? frontImage.name : '선택된 파일이 없습니다.'}
@@ -301,9 +300,7 @@ function App() {
                 </p>
               )}
               {sidePreview && (
-                <div className="image-preview">
-                  <img src={sidePreview} alt="선택한 사진 미리보기" />
-                </div>
+                <PosePreview src={sidePreview} alt="선택한 측면 사진 미리보기" pose={submittedData?.images?.side?.pose} />
               )}
               <p className="file-name">
                 {sideImage
@@ -335,12 +332,36 @@ function App() {
           <p>등록이 완료되었습니다</p>
 
           <ul>
-            <li>키: {submittedData.height}cm</li>
-            <li>몸무게: {submittedData.weight}kg</li>
-            <li>허리둘레: {' '}{submittedData.waist ? `${submittedData.waist}cm` : '입력하지 않음'}</li>
-            <li>정면 사진: {submittedData.frontImage.name}</li>
-            <li>측면 사진: {submittedData.sideImage.name}</li>
+            <li>키: {submittedData.body_info.height}cm</li>
+            <li>몸무게: {submittedData.body_info.weight}kg</li>
+            <li>허리둘레: {' '}{submittedData.body_info.waist ? `${submittedData.body_info.waist}cm` : '입력하지 않음'}</li>
+            <li>정면 원본: {' '}{submittedData.images.front.original.width}x{submittedData.images.front.original.height}px</li>
+            <li>정면 분석용: {' '}{submittedData.images.front.analysis.width}x{submittedData.images.front.analysis.height}px</li>
+            <li>측면 원본: {' '}{submittedData.images.side.original.width}x{submittedData.images.side.original.height}px</li>
+            <li>측면 분석용: {' '}{submittedData.images.side.analysis.width}x{submittedData.images.side.analysis.height}px</li>
+
+            <li>정면 사진 품질: {' '}{submittedData.images.front.quality.is_acceptable ? '적합' : '확인 필요'}</li>
+            {submittedData.images.front.quality.warnings.map(
+              (warning) => (
+                <li key={`front-${warning}`}>정면: {warning}</li>
+              )
+            )}
+            <li>
+              측면 사진 품질:{' '}
+              {submittedData.images.side.quality.is_acceptable
+                ? '적합'
+                : '확인 필요'}
+            </li>
+
+            {submittedData.images.side.quality.warnings.map(
+              (warning) => (
+                <li key={`side-${warning}`}>
+                  측면: {warning}
+                </li>
+              ),
+            )}
           </ul>
+
         </div>
       )}
 

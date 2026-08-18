@@ -9,6 +9,17 @@ from fastapi import (
 from app.services.image_service import (
     decode_image_bytes,
     get_image_info,
+    resize_for_analysis,
+)
+
+from app.services.image_quality_service import (
+    analyze_image_quality,
+)
+
+from app.services.pose_service import detect_pose
+
+from app.services.measurement_service import (
+    calculate_pixel_scale,
 )
 
 router = APIRouter(
@@ -18,7 +29,7 @@ router = APIRouter(
 
 ALLOWED_IMAGE_TYPES = {
     "image/jpeg",
-    "image_png",
+    "image/png",
     "image/webp",
 }
 MAX_IMAGE_SIZE = 10 * 1024 * 1024
@@ -76,6 +87,23 @@ async def analyze_body(
             side_bytes,
             "측면",
         )
+
+        front_for_analysis = resize_for_analysis(front)
+        side_for_analysis = resize_for_analysis(side)
+
+        front_quality = analyze_image_quality(front_for_analysis)
+        side_quality = analyze_image_quality(side_for_analysis)
+
+        front_pose = detect_pose(front_for_analysis)
+        side_pose = detect_pose(side_for_analysis)
+
+        front_scale = calculate_pixel_scale(height, front_pose["segmentation"], "정면")
+
+        side_scale = calculate_pixel_scale(
+            height,
+            side_pose["segmentation"],
+            "측면",
+        )
     except ValueError as error:
         raise HTTPException(
             status_code=400,
@@ -92,12 +120,20 @@ async def analyze_body(
             "front": {
                 "filename": front_image.filename,
                 "content_type": front_image.content_type,
-                **get_image_info(front),
+                "original": get_image_info(front),
+                "analysis": get_image_info(front_for_analysis),
+                "quality": front_quality,
+                "pose": front_pose,
+                "scale": front_scale,
             },
             "side": {
                 "filename": side_image.filename,
                 "content_type": side_image.content_type,
-                **get_image_info(side),
+                "original": get_image_info(side),
+                "analysis": get_image_info(side_for_analysis),
+                "quality": side_quality,
+                "pose": side_pose,
+                "scale": side_scale,
             },
         },
     }

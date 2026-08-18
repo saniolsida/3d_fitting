@@ -1,0 +1,86 @@
+const POSE_CONNECTIONS = [
+    [11, 12],
+
+    [11, 13],
+    [13, 15],
+
+    [12, 14],
+    [14, 16],
+
+    [11, 23],
+    [12, 24],
+    [23, 24],
+
+    [23, 25],
+    [25, 27],
+    [27, 29],
+    [29, 31],
+    [27, 31],
+
+    [24, 26],
+    [26, 28],
+    [28, 30],
+    [30, 32],
+    [28, 32],
+]
+
+function PosePreview({ src, alt, pose }) {
+    const landmarks = pose?.landmarks ?? []
+
+    return (
+        <div className="image-preview">
+            <img src={src} alt={alt} />
+
+            {pose?.detected && (
+                <>
+                    <svg
+                        className="pose-lines"
+                        viewBox="0 0 1 1"
+                        preserveAspectRatio="none"
+                        aria-hidden="true"
+                    >
+                        {POSE_CONNECTIONS.map(([startIndex, endIndex]) => {
+                            const start = landmarks[startIndex]
+                            const end = landmarks[endIndex]
+
+                            if (
+                                !start ||
+                                !end ||
+                                start.visibility < 0.5 ||
+                                end.visibility < 0.5
+                            ) {
+                                return null
+                            }
+
+                            return (
+                                <line
+                                    key={`${startIndex}-${endIndex}`}
+                                    x1={start.x}
+                                    y1={start.y}
+                                    x2={end.x}
+                                    y2={end.y}
+                                />
+                            )
+                        })}
+                    </svg>
+
+                    {landmarks
+                        .filter((landmark) => landmark.visibility >= 0.5)
+                        .map((landmark) => (
+                            <span
+                                className="pose-point"
+                                key={`landmark-${landmark.index}`}
+                                style={{
+                                    left: `${landmark.x * 100}%`,
+                                    top: `${landmark.y * 100}%`,
+                                }}
+                                title={`관절 ${landmark.index}`}
+                            />
+                        ))}
+                </>
+            )}
+        </div>
+    )
+}
+
+export default PosePreview

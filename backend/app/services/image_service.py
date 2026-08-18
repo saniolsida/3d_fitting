@@ -32,3 +32,23 @@ def get_image_info(image: np.ndarray) -> dict:
         "height": height,
         "channels": channels,
     }
+
+
+def resize_for_analysis(
+    image: np.ndarray,
+    max_long_side: int = 1280,
+) -> np.ndarray:
+    height, width = image.shape[:2]
+
+    long_side = max(height, width)
+
+    if long_side <= max_long_side:
+        return image
+
+    scale = max_long_side / long_side
+
+    new_width = round(width * scale)
+    new_height = round(height * scale)
+
+    resized = cv2.resize(image, (new_width, new_height), interpolation=cv2.INTER_AREA)
+    return resized
