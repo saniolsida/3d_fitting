@@ -24,13 +24,32 @@ const POSE_CONNECTIONS = [
     [28, 32],
 ]
 
+
 function PosePreview({ src, alt, pose }) {
     const landmarks = pose?.landmarks ?? []
+
+    const waist = pose?.widths?.waist
 
     return (
         <div className="image-preview">
             <img src={src} alt={alt} />
 
+            {waist?.normalized && (
+                <div
+                    className="waist-measurement-line"
+                    style={{
+                        left: `${waist.normalized.left * 100}%`,
+                        top: `${waist.normalized.y * 100}%`,
+                        width: `${(
+                                waist.normalized.right -
+                                waist.normalized.left
+                            ) * 100
+                            }%`,
+                    }}
+                >
+                    <span>허리</span>
+                </div>
+            )}
             {pose?.detected && (
                 <>
                     <svg
