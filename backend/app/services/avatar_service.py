@@ -9,6 +9,7 @@ from scipy.optimize import minimize
 import smplx
 import torch
 import trimesh
+from collections.abc import Callable
 
 Gender = Literal["male", "female"]
 
@@ -146,6 +147,7 @@ def create_fitted_avatar(
     chest_ratio: float,
     waist_ratio: float,
     hip_ratio: float,
+    progress_callback: (Callable[[int, str], None] | None) = None,
 ) -> dict:
     model = load_body_model(gender)
 
@@ -161,6 +163,21 @@ def create_fitted_avatar(
     ) -> float:
         nonlocal evaluation_count
         evaluation_count += 1
+
+        if progress_callback is not None and evaluation_count % 25 == 0:
+            optimization_progress = (
+                60
+                + min(
+                    evaluation_count / 3500,
+                    1.0,
+                )
+                * 35
+            )
+
+            progress_callback(
+                round(optimization_progress),
+                "3D 체형을 측정값에 맞추고 있습니다.",
+            )
 
         measurements = measure_avatar(
             model=model,
@@ -194,6 +211,12 @@ def create_fitted_avatar(
             "disp": False,
         },
     )
+
+    if progress_callback is not None:
+        progress_callback(
+            96,
+            "3D 모델 파일을 생성하고 있습니다.",
+        )
 
     fitted_measurements = measure_avatar(
         model=model,
@@ -231,6 +254,12 @@ def create_fitted_avatar(
         glb_path,
         file_type="glb",
     )
+
+    if progress_callback is not None:
+        progress_callback(
+            98,
+            "3D 모델 저장을 완료하고 있습니다.",
+        )
 
     result = {
         "avatar_id": avatar_id,

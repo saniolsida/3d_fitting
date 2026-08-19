@@ -33,6 +33,7 @@ function App() {
 
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [submitError, setSubmitError] = useState('')
+  const [jobProgress, setJobProgress] = useState(null)
 
   useEffect(() => {
     if (!frontImage) {
@@ -114,10 +115,12 @@ function App() {
     }
 
     const formData = new FormData()
+    const jobId = crypto.randomUUID()
 
     formData.append('height', height)
     formData.append('weight', weight)
     formData.append('gender', gender)
+    formData.append('job_id', jobId)
 
     if (waist) {
       formData.append('waist', waist)
@@ -127,6 +130,7 @@ function App() {
     formData.append('side_image', sideImage)
 
     setIsSubmitting(true)
+    setJobProgress(0)
     setSubmittedData(null)
     setSubmitError('')
     setCurrentPage('avatar')
@@ -135,6 +139,31 @@ function App() {
       top: 0,
       behavior: 'smooth',
     })
+
+    let shouldPollProgress = true
+
+    const progressTimer = window.setInterval(async () => {
+      try {
+        const progressResponse = await fetch(
+          `http://127.0.0.1:8000/body-analysis/progress/${jobId}`,
+        )
+
+        if (!progressResponse.ok) {
+          return
+        }
+
+        const progressResult = await progressResponse.json()
+
+        if (
+          shouldPollProgress &&
+          Number.isFinite(progressResult.progress)
+        ) {
+          setJobProgress(progressResult.progress)
+        }
+      } catch (error) {
+        console.debug('진행률 조회 대기 중:', error)
+      }
+    }, 500)
 
     try {
       const response = await fetch(
@@ -153,18 +182,42 @@ function App() {
       }
 
       console.log('FastAPI 응답:', result)
+      setJobProgress(100)
       setSubmittedData(result)
 
     } catch (error) {
       console.error('API 호출 오류:', error)
 
-      setSubmitError(
+      const errorMessage =
         error instanceof Error
-          ? error.message : '알 수 없는 오류가 발생했습니다.',
-      )
+          ? error.message
+          : '알 수 없는 오류가 발생했습니다.'
+
+      setSubmitError(errorMessage)
+      setCurrentPage('registration')
+      window.scrollTo({
+        top: 0,
+        behavior: 'smooth',
+      })
+
     } finally {
+      shouldPollProgress = false
+      window.clearInterval(progressTimer)
       setIsSubmitting(false)
     }
+  }
+
+  function handleAvatarLoadError() {
+    setSubmitError(
+      '3D 아바타 파일을 불러오지 못했습니다. 다시 등록해주세요.',
+    )
+
+    setCurrentPage('registration')
+
+    window.scrollTo({
+      top: 0,
+      behavior: 'smooth',
+    })
   }
 
   const frontPoseQuality =
@@ -181,6 +234,9 @@ function App() {
 
   const waistToHipRatio =
     submittedData?.measurements?.waist_to_hip_ratio
+  const avatarPath = submittedData?.avatar?.avatar_url
+  const avatarUrl = avatarPath ? `http://127.0.0.1:8000${avatarPath}`
+    : null
 
   return (
     <main className="app">
@@ -193,6 +249,15 @@ function App() {
       {currentPage === 'registration' && (
         <>
           <header className="hero">
+            {submitError && (
+              <div
+                className="registration-error"
+                role="alert"
+              >
+                <strong>처리 중 오류가 발생했습니다.</strong>
+                <p>{submitError}</p>
+              </div>
+            )}
             <h1 className="eyebrow">3D Body analysis</h1>
             <h2>사진으로 아바타를 생성하고, 가상 환경에서 옷을 입어보세요.</h2>
             <p className="description">   정면과 측면 사진을 이용해 신체 비율을 분석하고
@@ -329,10 +394,11 @@ function App() {
                     name="frontImage"
                     type="file"
                     accept="image/jpeg,image/png,image/webp"
+                    aria-required="true"
                     onChange={(event) => {
                       handleImageChange(event, setFrontImage, setFrontImageError)
                     }}
-                    required />
+                  />
 
                   {frontImageError && (
                     <p className="file-error" role="alert">
@@ -355,6 +421,7 @@ function App() {
                     name="sideImage"
                     type="file"
                     accept="image/jpeg,image/png,image/webp"
+                    aria-required="true"
                     onChange={(event) => {
                       handleImageChange(
                         event,
@@ -362,7 +429,7 @@ function App() {
                         setSideImageError,
                       )
                     }}
-                    required />
+                  />
                   {sideImageError && (
                     <p className="file-error" role="alert">
                       {sideImageError}
@@ -400,7 +467,7 @@ function App() {
       {currentPage === 'avatar' && (
         <section className="avatar-page">
           {isSubmitting && (
-            <AvatarGenerationLoading />
+            <AvatarGenerationLoading progress={jobProgress} />
           )}
 
           {!isSubmitting && submitError && (
@@ -425,7 +492,17 @@ function App() {
             <>
               <p className="eyebrow">3D AVATAR</p>
               <h2>생성된 아바타를 확인해보세요.</h2>
-              <AvatarViewer />
+              {avatarUrl && (
+                <AvatarViewer
+                  avatarUrl={avatarUrl}
+                  onLoadError={handleAvatarLoadError}
+                />
+              )}
+              {
+                !avatarUrl && (
+                  <p className="avatar-result-error">아바타가 생성되지 않았습니다.</p>
+                )
+              }
 
 
               <div className="submitted-data" ref={resultRef}>
@@ -436,7 +513,9 @@ function App() {
                   <li>몸무게: {submittedData.body_info.weight}kg</li>
                   <li>허리둘레: {' '}{submittedData.body_info.waist ? `${submittedData.body_info.waist}cm` : '입력하지 않음'}</li>
 
-                  <li>정면 사진 품질: {' '}{submittedData.images.front.quality.is_acceptable ? '적합' : '확인 필요'}</li>
+                  <li>정면 사진 품질: {' '}{submittedData.images.front.quality.is_acceptable ? '적합' : '확인 필요'}
+
+                  </li>
                   {submittedData.images.front.quality.warnings.map(
                     (warning) => (
                       <li key={`front-${warning}`}>정면: {warning}</li>
@@ -448,6 +527,15 @@ function App() {
                       ? '적합'
                       : '확인 필요'}
                   </li>
+
+                  {frontPoseQuality?.warnings?.map((warning) => (
+                    <li
+                      className="quality-warning"
+                      key={`front-pose-${warning}`}
+                    >
+                      정면 자세: {warning}
+                    </li>
+                  ))}
 
                   {sidePoseQuality?.warnings?.map((warning) => (
                     <li

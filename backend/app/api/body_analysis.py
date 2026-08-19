@@ -30,6 +30,14 @@ from starlette.concurrency import run_in_threadpool
 from app.services.avatar_service import (
     create_fitted_avatar,
 )
+from uuid import UUID, uuid4
+from app.services.analysis_job_service import (
+    complete_analysis_job,
+    create_analysis_job,
+    fail_analysis_job,
+    get_analysis_job,
+    update_analysis_job,
+)
 
 router = APIRouter(
     prefix="/body-analysis",
@@ -69,23 +77,81 @@ async def read_validated_image(
     return image_bytes
 
 
+@router.get("/progress/{job_id}")
+async def get_analysis_progress(
+    job_id: str,
+):
+    try:
+        normalized_job_id = UUID(job_id).hex
+    except ValueError as error:
+        raise HTTPException(
+            status_code=400,
+            detail="올바르지 않은 작업 ID입니다.",
+        ) from error
+
+    job = get_analysis_job(normalized_job_id)
+
+    if job is None:
+        raise HTTPException(
+            status_code=404,
+            detail="분석 작업을 찾을 수 없습니다.",
+        )
+
+    return job
+
+
 @router.post("")
 async def analyze_body(
     height: float = Form(..., ge=100, le=230),
     weight: float = Form(..., ge=30, le=250),
     waist: float | None = Form(None, ge=40, le=200),
     gender: Literal["male", "female"] = Form(...),
+    job_id: str | None = Form(None),
     front_image: UploadFile = File(...),
     side_image: UploadFile = File(...),
 ):
-    front_bytes = await read_validated_image(
-        front_image,
-        "정면",
+
+    if job_id is None:
+        normalized_job_id = uuid4().hex
+    else:
+        try:
+            normalized_job_id = UUID(job_id).hex
+        except ValueError as error:
+            raise HTTPException(
+                status_code=400,
+                detail="올바르지 않은 작업 ID입니다.",
+            ) from error
+
+    create_analysis_job(normalized_job_id)
+
+    update_analysis_job(
+        normalized_job_id,
+        5,
+        "사진 파일을 확인하고 있습니다.",
     )
 
-    side_bytes = await read_validated_image(
-        side_image,
-        "측면",
+    try:
+        front_bytes = await read_validated_image(
+            front_image,
+            "정면",
+        )
+
+        side_bytes = await read_validated_image(
+            side_image,
+            "측면",
+        )
+    except HTTPException as error:
+        fail_analysis_job(
+            normalized_job_id,
+            str(error.detail),
+        )
+
+        raise
+
+    update_analysis_job(
+        normalized_job_id,
+        10,
+        "사진을 불러왔습니다.",
     )
     try:
         front = decode_image_bytes(
@@ -107,6 +173,11 @@ async def analyze_body(
         front_quality = analyze_image_quality(front_for_analysis)
         side_quality = analyze_image_quality(side_for_analysis)
 
+        update_analysis_job(
+            normalized_job_id,
+            25,
+            "사진 품질을 확인했습니다.",
+        )
         front_pose = detect_pose(front_for_analysis)
 
         front_pose_quality = analyze_front_pose_quality(
@@ -121,6 +192,12 @@ async def analyze_body(
         )
 
         side_pose_quality = analyze_side_pose_quality(side_pose)
+
+        update_analysis_job(
+            normalized_job_id,
+            45,
+            "신체 자세와 실루엣을 분석했습니다.",
+        )
 
         front_scale = calculate_pixel_scale(height, front_pose["segmentation"], "정면")
 
@@ -140,6 +217,9 @@ async def analyze_body(
         pose_is_acceptable = (
             front_pose_quality["is_acceptable"] and side_pose_quality["is_acceptable"]
         )
+
+        if not pose_is_acceptable:
+            raise ValueError("촬영 자세가 적합하지 않아 아바타를 생성할 수 없습니다.")
 
         if front_pose_quality["is_acceptable"]:
             shoulder_measurement = estimate_shoulder_width(
@@ -177,6 +257,12 @@ async def analyze_body(
                 side_scale=side_scale,
             )
 
+            update_analysis_job(
+                normalized_job_id,
+                60,
+                "신체 치수 계산을 완료했습니다.",
+            )
+
             target_waist_cm = (
                 waist
                 if waist is not None
@@ -206,15 +292,38 @@ async def analyze_body(
                 chest_ratio=chest_ratio,
                 waist_ratio=waist_ratio,
                 hip_ratio=hip_ratio,
+                progress_callback=(
+                    lambda progress, message: update_analysis_job(
+                        normalized_job_id,
+                        progress,
+                        message,
+                    )
+                ),
             )
 
     except ValueError as error:
+        fail_analysis_job(
+            normalized_job_id,
+            str(error),
+        )
+
         raise HTTPException(
             status_code=400,
             detail=str(error),
         ) from error
 
+    except Exception:
+        fail_analysis_job(
+            normalized_job_id,
+            "아바타 생성 중 오류가 발생했습니다.",
+        )
+
+        raise
+
+    complete_analysis_job(normalized_job_id)
+
     return {
+        "analysis_job_id": normalized_job_id,
         "body_info": {
             "height": height,
             "weight": weight,
