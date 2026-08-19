@@ -61,3 +61,4 @@ htmlcov/
 *.temp
 
 /backend/.venv-py313-backup/
+/backend/models/smplx/
