@@ -1,3 +1,8 @@
 fastapi[standard]==0.141.1
 python-multipart==0.0.32
 mediapipe==0.10.35
+numpy==2.5.2
+torch==2.13.0
+smplx==0.1.28
+trimesh==5.0.0
+scipy==1.18.0

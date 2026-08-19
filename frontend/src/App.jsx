@@ -3,6 +3,7 @@ import './App.css'
 import PosePreview from './components/PosePreview'
 import PageNavigation from './components/PageNavigation'
 import AvatarViewer from './components/AvatarViewer'
+import AvatarGenerationLoading from './components/AvatarGenerationLoading'
 
 const ALLOWED_IMAGE_TYPES = [
   'image/jpeg', 'image/png', 'image/webp'
@@ -15,6 +16,7 @@ function App() {
   const [height, setHeight] = useState('187')
   const [weight, setWeight] = useState('84')
   const [waist, setWaist] = useState('82')
+  const [gender, setGender] = useState('male')
 
   const [submittedData, setSubmittedData] = useState(null)
 
@@ -115,6 +117,7 @@ function App() {
 
     formData.append('height', height)
     formData.append('weight', weight)
+    formData.append('gender', gender)
 
     if (waist) {
       formData.append('waist', waist)
@@ -124,7 +127,14 @@ function App() {
     formData.append('side_image', sideImage)
 
     setIsSubmitting(true)
+    setSubmittedData(null)
     setSubmitError('')
+    setCurrentPage('avatar')
+
+    window.scrollTo({
+      top: 0,
+      behavior: 'smooth',
+    })
 
     try {
       const response = await fetch(
@@ -144,7 +154,6 @@ function App() {
 
       console.log('FastAPI 응답:', result)
       setSubmittedData(result)
-      setCurrentPage('avatar')
 
     } catch (error) {
       console.error('API 호출 오류:', error)
@@ -178,7 +187,8 @@ function App() {
       <PageNavigation
         currentPage={currentPage}
         onPageChange={setCurrentPage}
-        avatarAvailable={Boolean(submittedData)}
+        avatarAvailable={
+          isSubmitting || Boolean(submittedData)}
       />
       {currentPage === 'registration' && (
         <>
@@ -259,6 +269,44 @@ function App() {
                       알고 있다면 입력해주세요.
                     </p>
 
+                  </div>
+
+                  <div className="field">
+                    <label>
+                      성별 <span>필수</span>
+                    </label>
+
+                    <div className="gender-button-grid">
+                      <label className="gender-option">
+                        <input
+                          type="radio"
+                          name="gender"
+                          value="male"
+                          checked={gender === 'male'}
+                          onChange={(event) => {
+                            setGender(event.target.value)
+                          }}
+                          required
+                        />
+
+                        <span>남성</span>
+                      </label>
+
+                      <label className="gender-option">
+                        <input
+                          type="radio"
+                          name="gender"
+                          value="female"
+                          checked={gender === 'female'}
+                          onChange={(event) => {
+                            setGender(event.target.value)
+                          }}
+                          required
+                        />
+
+                        <span>여성</span>
+                      </label>
+                    </div>
                   </div>
                 </div>
 
@@ -349,88 +397,109 @@ function App() {
 
         </>
       )}
-      {currentPage === 'avatar' && submittedData && (
+      {currentPage === 'avatar' && (
         <section className="avatar-page">
-          <p className="eyebrow">3D AVATAR</p>
-          <h2>생성된 아바타를 확인해보세요.</h2>
+          {isSubmitting && (
+            <AvatarGenerationLoading />
+          )}
 
-          <p>
-            키 {submittedData.body_info.height}cm ·{' '}
-            몸무게 {submittedData.body_info.weight}kg
-          </p>
+          {!isSubmitting && submitError && (
+            <div className="avatar-generation-error">
+              <h2>아바타를 생성하지 못했습니다</h2>
+              <p>{submitError}</p>
 
-          <AvatarViewer />
-          <div className="submitted-data" ref={resultRef}></div>
-          <div className="submitted-data" ref={resultRef}>
-            <p>등록이 완료되었습니다</p>
+              <button
+                type="button"
+                onClick={() => {
+                  setCurrentPage('registration')
+                }}
+              >
+                입력 화면으로 돌아가기
+              </button>
+            </div>
+          )}
 
-            <ul>
-              <li>키: {submittedData.body_info.height}cm</li>
-              <li>몸무게: {submittedData.body_info.weight}kg</li>
-              <li>허리둘레: {' '}{submittedData.body_info.waist ? `${submittedData.body_info.waist}cm` : '입력하지 않음'}</li>
 
-              <li>정면 사진 품질: {' '}{submittedData.images.front.quality.is_acceptable ? '적합' : '확인 필요'}</li>
-              {submittedData.images.front.quality.warnings.map(
-                (warning) => (
-                  <li key={`front-${warning}`}>정면: {warning}</li>
-                )
-              )}
-              <li>
-                측면 사진 품질:{' '}
-                {submittedData.images.side.quality.is_acceptable
-                  ? '적합'
-                  : '확인 필요'}
-              </li>
 
-              {sidePoseQuality?.warnings?.map((warning) => (
-                <li
-                  className="quality-warning"
-                  key={`side-pose-${warning}`}
-                >
-                  측면 자세: {warning}
-                </li>
-              ))}
+          {!isSubmitting && submittedData && (
+            <>
+              <p className="eyebrow">3D AVATAR</p>
+              <h2>생성된 아바타를 확인해보세요.</h2>
+              <AvatarViewer />
 
-              {submittedData.images.side.quality.warnings.map(
-                (warning) => (
-                  <li key={`side-${warning}`}>
-                    측면: {warning}
-                  </li>
-                ),
-              )}
 
-              {waistMeasurement && hipMeasurement &&
-                typeof waistToHipRatio === 'number' ? (
-                <>
+              <div className="submitted-data" ref={resultRef}>
+                <p>등록이 완료되었습니다</p>
+
+                <ul>
+                  <li>키: {submittedData.body_info.height}cm</li>
+                  <li>몸무게: {submittedData.body_info.weight}kg</li>
+                  <li>허리둘레: {' '}{submittedData.body_info.waist ? `${submittedData.body_info.waist}cm` : '입력하지 않음'}</li>
+
+                  <li>정면 사진 품질: {' '}{submittedData.images.front.quality.is_acceptable ? '적합' : '확인 필요'}</li>
+                  {submittedData.images.front.quality.warnings.map(
+                    (warning) => (
+                      <li key={`front-${warning}`}>정면: {warning}</li>
+                    )
+                  )}
                   <li>
-                    추정 허리둘레:{' '}
-                    {waistMeasurement
-                      .estimated_circumference_cm
-                      .toFixed(1)}
-                    cm
+                    측면 사진 품질:{' '}
+                    {submittedData.images.side.quality.is_acceptable
+                      ? '적합'
+                      : '확인 필요'}
                   </li>
 
-                  <li>
-                    추정 엉덩이둘레:{' '}
-                    {hipMeasurement
-                      .estimated_circumference_cm
-                      .toFixed(1)}
-                    cm
-                  </li>
+                  {sidePoseQuality?.warnings?.map((warning) => (
+                    <li
+                      className="quality-warning"
+                      key={`side-pose-${warning}`}
+                    >
+                      측면 자세: {warning}
+                    </li>
+                  ))}
 
-                  <li>
-                    허리-엉덩이 비율:{' '}
-                    {waistToHipRatio.toFixed(2)}
-                  </li>
-                </>
-              ) : (
-                <li className="quality-warning">
-                  촬영 자세를 수정한 후 다시 등록해주세요.
-                </li>
-              )}
-            </ul>
+                  {submittedData.images.side.quality.warnings.map(
+                    (warning) => (
+                      <li key={`side-${warning}`}>
+                        측면: {warning}
+                      </li>
+                    ),
+                  )}
 
-          </div>
+                  {waistMeasurement && hipMeasurement &&
+                    typeof waistToHipRatio === 'number' ? (
+                    <>
+                      <li>
+                        추정 허리둘레:{' '}
+                        {waistMeasurement
+                          .estimated_circumference_cm
+                          .toFixed(1)}
+                        cm
+                      </li>
+
+                      <li>
+                        추정 엉덩이둘레:{' '}
+                        {hipMeasurement
+                          .estimated_circumference_cm
+                          .toFixed(1)}
+                        cm
+                      </li>
+
+                      <li>
+                        허리-엉덩이 비율:{' '}
+                        {waistToHipRatio.toFixed(2)}
+                      </li>
+                    </>
+                  ) : (
+                    <li className="quality-warning">
+                      촬영 자세를 수정한 후 다시 등록해주세요.
+                    </li>
+                  )}
+                </ul>
+
+              </div>
+            </>
+          )}
         </section>
       )}
 

@@ -5,7 +5,7 @@ from fastapi import (
     HTTPException,
     UploadFile,
 )
-
+from typing import Literal
 from app.services.image_quality_service import (
     analyze_image_quality,
 )
@@ -26,6 +26,10 @@ from app.services.pose_quality_service import (
     analyze_side_pose_quality,
 )
 from app.services.pose_service import detect_pose
+from starlette.concurrency import run_in_threadpool
+from app.services.avatar_service import (
+    create_fitted_avatar,
+)
 
 router = APIRouter(
     prefix="/body-analysis",
@@ -70,6 +74,7 @@ async def analyze_body(
     height: float = Form(..., ge=100, le=230),
     weight: float = Form(..., ge=30, le=250),
     waist: float | None = Form(None, ge=40, le=200),
+    gender: Literal["male", "female"] = Form(...),
     front_image: UploadFile = File(...),
     side_image: UploadFile = File(...),
 ):
@@ -125,10 +130,12 @@ async def analyze_body(
             "측면",
         )
 
+        shoulder_measurement = None
         waist_measurement = None
         hip_measurement = None
         waist_to_hip_ratio = None
         chest_measurement = None
+        avatar_result = None
 
         pose_is_acceptable = (
             front_pose_quality["is_acceptable"] and side_pose_quality["is_acceptable"]
@@ -170,6 +177,37 @@ async def analyze_body(
                 side_scale=side_scale,
             )
 
+            target_waist_cm = (
+                waist
+                if waist is not None
+                else waist_measurement["estimated_circumference_cm"]
+            )
+
+            chest_ratio = front_pose.get("chest_ratio")
+            waist_ratio = front_pose.get("waist_ratio")
+            hip_ratio = front_pose.get("hip_ratio")
+
+            if chest_ratio is None:
+                chest_ratio = 0.44
+
+            if waist_ratio is None:
+                waist_ratio = 0.61
+
+            if hip_ratio is None:
+                hip_ratio = 0.10
+
+            avatar_result = await run_in_threadpool(
+                create_fitted_avatar,
+                height_cm=height,
+                gender=gender,
+                chest_cm=chest_measurement["estimated_circumference_cm"],
+                waist_cm=target_waist_cm,
+                hip_cm=hip_measurement["estimated_circumference_cm"],
+                chest_ratio=chest_ratio,
+                waist_ratio=waist_ratio,
+                hip_ratio=hip_ratio,
+            )
+
     except ValueError as error:
         raise HTTPException(
             status_code=400,
@@ -180,6 +218,7 @@ async def analyze_body(
         "body_info": {
             "height": height,
             "weight": weight,
+            "gender": gender,
             "waist": waist,
         },
         "measurements": {
@@ -189,6 +228,7 @@ async def analyze_body(
             "hip": hip_measurement,
             "waist_to_hip_ratio": waist_to_hip_ratio,
         },
+        "avatar": avatar_result,
         "images": {
             "front": {
                 "filename": front_image.filename,
