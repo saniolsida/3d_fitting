@@ -96,6 +96,7 @@ function App() {
     }
 
     setImage(file)
+    setSubmittedData(null)
     setError('')
   }
 
@@ -105,13 +106,6 @@ function App() {
     if (!frontImage || !sideImage) {
       setSubmitError('정면과 측면 사진을 모두 선택해주세요.')
       return
-    }
-    const registrationData = {
-      height: Number(height),
-      weight: Number(weight),
-      waist: waist ? Number(waist) : null,
-      frontImage,
-      sideImage,
     }
 
     const formData = new FormData()
@@ -158,6 +152,21 @@ function App() {
       setIsSubmitting(false)
     }
   }
+
+  const frontPoseQuality =
+    submittedData?.images?.front?.pose_quality
+
+  const sidePoseQuality =
+    submittedData?.images?.side?.pose_quality
+
+  const waistMeasurement =
+    submittedData?.measurements?.waist
+
+  const hipMeasurement =
+    submittedData?.measurements?.hip
+
+  const waistToHipRatio =
+    submittedData?.measurements?.waist_to_hip_ratio
 
   return (
     <main className="app">
@@ -335,10 +344,6 @@ function App() {
             <li>키: {submittedData.body_info.height}cm</li>
             <li>몸무게: {submittedData.body_info.weight}kg</li>
             <li>허리둘레: {' '}{submittedData.body_info.waist ? `${submittedData.body_info.waist}cm` : '입력하지 않음'}</li>
-            <li>정면 원본: {' '}{submittedData.images.front.original.width}x{submittedData.images.front.original.height}px</li>
-            <li>정면 분석용: {' '}{submittedData.images.front.analysis.width}x{submittedData.images.front.analysis.height}px</li>
-            <li>측면 원본: {' '}{submittedData.images.side.original.width}x{submittedData.images.side.original.height}px</li>
-            <li>측면 분석용: {' '}{submittedData.images.side.analysis.width}x{submittedData.images.side.analysis.height}px</li>
 
             <li>정면 사진 품질: {' '}{submittedData.images.front.quality.is_acceptable ? '적합' : '확인 필요'}</li>
             {submittedData.images.front.quality.warnings.map(
@@ -353,12 +358,51 @@ function App() {
                 : '확인 필요'}
             </li>
 
+            {sidePoseQuality?.warnings?.map((warning) => (
+              <li
+                className="quality-warning"
+                key={`side-pose-${warning}`}
+              >
+                측면 자세: {warning}
+              </li>
+            ))}
+
             {submittedData.images.side.quality.warnings.map(
               (warning) => (
                 <li key={`side-${warning}`}>
                   측면: {warning}
                 </li>
               ),
+            )}
+
+            {waistMeasurement && hipMeasurement &&
+              typeof waistToHipRatio === 'number' ? (
+              <>
+                <li>
+                  추정 허리둘레:{' '}
+                  {waistMeasurement
+                    .estimated_circumference_cm
+                    .toFixed(1)}
+                  cm
+                </li>
+
+                <li>
+                  추정 엉덩이둘레:{' '}
+                  {hipMeasurement
+                    .estimated_circumference_cm
+                    .toFixed(1)}
+                  cm
+                </li>
+
+                <li>
+                  허리-엉덩이 비율:{' '}
+                  {waistToHipRatio.toFixed(2)}
+                </li>
+              </>
+            ) : (
+              <li className="quality-warning">
+                촬영 자세를 수정한 후 다시 등록해주세요.
+              </li>
             )}
           </ul>
 

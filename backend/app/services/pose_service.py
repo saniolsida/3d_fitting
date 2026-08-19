@@ -7,6 +7,7 @@ from app.services.segmentation_service import (
     measure_mask_width,
     find_narrowest_torso_width,
     find_widest_hip_width,
+    find_widest_chest_width,
 )
 
 MODEL_PATH = (
@@ -34,6 +35,7 @@ def detect_pose(
     image_bgr: np.ndarray,
     waist_ratio: float | None = None,
     hip_ratio: float | None = None,
+    chest_ratio: float | None = None,
 ) -> dict:
     """OpenCV 이미지를 받아 신체 관절 좌표를 반환한다."""
 
@@ -86,6 +88,9 @@ def detect_pose(
     waist_width = None
     selected_waist_ratio = waist_ratio
 
+    chest_width = None
+    selected_chest_ratio = chest_ratio
+
     if segmentation_mask is not None:
         # 정면처럼 비율이 전달되지 않았다면 자동 탐색한다.
         if selected_waist_ratio is None:
@@ -124,6 +129,48 @@ def detect_pose(
 
             if waist_width is not None:
                 waist_width["ratio"] = selected_waist_ratio
+
+    if segmentation_mask is not None and waist_width is not None:
+        waist_normalized = waist_width["normalized"]
+
+        waist_center_x = (waist_normalized["left"] + waist_normalized["right"]) / 2
+
+        waist_center_y = waist_normalized["y"]
+
+        if selected_chest_ratio is None:
+            chest_width = find_widest_chest_width(
+                segmentation_mask,
+                shoulder_center_x=shoulder_center_x,
+                shoulder_center_y=shoulder_center_y,
+                waist_center_x=waist_center_x,
+                waist_center_y=waist_center_y,
+            )
+
+            if chest_width is not None:
+                selected_chest_ratio = chest_width["ratio"]
+
+        if selected_chest_ratio is None:
+            selected_chest_ratio = 0.45
+
+        if chest_width is None:
+            chest_x = (
+                shoulder_center_x
+                + (waist_center_x - shoulder_center_x) * selected_chest_ratio
+            )
+
+            chest_y = (
+                shoulder_center_y
+                + (waist_center_y - shoulder_center_y) * selected_chest_ratio
+            )
+
+            chest_width = measure_mask_width(
+                segmentation_mask,
+                normalized_y=chest_y,
+                normalized_center_x=chest_x,
+            )
+
+            if chest_width is not None:
+                chest_width["ratio"] = selected_chest_ratio
 
     hip_width = None
     selected_hip_ratio = hip_ratio
@@ -176,7 +223,9 @@ def detect_pose(
         "segmentation": segmentation,
         "waist_ratio": selected_waist_ratio,
         "hip_ratio": selected_hip_ratio,
+        "chest_ratio": selected_chest_ratio,
         "widths": {
+            "chest": chest_width,
             "waist": waist_width,
             "hip": hip_width,
         },

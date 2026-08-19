@@ -29,6 +29,7 @@ function PosePreview({ src, alt, pose }) {
     const landmarks = pose?.landmarks ?? []
 
     const waist = pose?.widths?.waist
+    const hip = pose?.widths?.hip
 
     return (
         <div className="image-preview">
@@ -41,13 +42,30 @@ function PosePreview({ src, alt, pose }) {
                         left: `${waist.normalized.left * 100}%`,
                         top: `${waist.normalized.y * 100}%`,
                         width: `${(
-                                waist.normalized.right -
-                                waist.normalized.left
-                            ) * 100
+                            waist.normalized.right -
+                            waist.normalized.left
+                        ) * 100
                             }%`,
                     }}
                 >
                     <span>허리</span>
+                </div>
+            )}
+
+            {hip?.normalized && (
+                <div
+                    className="hip-measurement-line"
+                    style={{
+                        left: `${hip.normalized.left * 100}%`,
+                        top: `${hip.normalized.y * 100}%`,
+                        width: `${(
+                                hip.normalized.right -
+                                hip.normalized.left
+                            ) * 100
+                            }%`
+                    }}
+                >
+                    <span>엉덩이</span>
                 </div>
             )}
             {pose?.detected && (

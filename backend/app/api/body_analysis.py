@@ -111,6 +111,7 @@ async def analyze_body(
             side_for_analysis,
             waist_ratio=front_pose.get("waist_ratio"),
             hip_ratio=front_pose.get("hip_ratio"),
+            chest_ratio=front_pose.get("chest_ratio"),
         )
 
         side_pose_quality = analyze_side_pose_quality(side_pose)

@@ -198,4 +198,52 @@ def find_widest_hip_width(
         ):
             best_measurement = candidate
 
-        return best_measurement
+    return best_measurement
+
+
+def find_widest_chest_width(
+    segmentation_mask: np.ndarray,
+    shoulder_center_x: float,
+    shoulder_center_y: float,
+    waist_center_x: float,
+    waist_center_y: float,
+    min_ratio: float = 0.20,
+    max_ratio: float = 0.70,
+    sample_count: int = 26,
+) -> dict | None:
+    """어깨와 허리 사이에서 가장 넓은 가슴 위치를 찾는다."""
+
+    best_measurement = None
+
+    ratios = np.linspace(
+        min_ratio,
+        max_ratio,
+        sample_count,
+    )
+
+    for ratio in ratios:
+        center_x = shoulder_center_x + (waist_center_x - shoulder_center_x) * ratio
+
+        row_y = shoulder_center_y + (waist_center_y - shoulder_center_y) * ratio
+
+        measurement = measure_mask_width(
+            segmentation_mask,
+            normalized_y=row_y,
+            normalized_center_x=center_x,
+        )
+
+        if measurement is None:
+            continue
+
+        candidate = {
+            **measurement,
+            "ratio": float(ratio),
+        }
+
+        if (
+            best_measurement is None
+            or candidate["width_pixels"] > best_measurement["width_pixels"]
+        ):
+            best_measurement = candidate
+
+    return best_measurement
