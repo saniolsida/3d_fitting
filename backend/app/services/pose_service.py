@@ -75,6 +75,8 @@ def detect_pose(
 
     shoulder_center_x = (left_shoulder.x + right_shoulder.x) / 2
 
+    shoulder_width = abs(left_shoulder.x - right_shoulder.x)
+
     shoulder_center_y = (left_shoulder.y + right_shoulder.y) / 2
 
     hip_center_x = (left_hip.x + right_hip.x) / 2
@@ -142,6 +144,7 @@ def detect_pose(
                 segmentation_mask,
                 shoulder_center_x=shoulder_center_x,
                 shoulder_center_y=shoulder_center_y,
+                shoulder_width=shoulder_width,
                 waist_center_x=waist_center_x,
                 waist_center_y=waist_center_y,
             )

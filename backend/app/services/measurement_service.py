@@ -155,3 +155,33 @@ def estimate_shoulder_width(
         "left_landmark_index": 11,
         "right_landmark_index": 12,
     }
+
+
+def estimate_chest_circumference(
+    front_chest: dict | None,
+    side_chest: dict | None,
+    front_scale: dict,
+    side_scale: dict,
+) -> dict:
+    """정면 가슴 폭과 측면 가슴 깊이로 가슴둘레를 추정한다."""
+
+    if front_chest is None:
+        raise ValueError("정면 사진에서 가슴 폭을 측정할 수 없습니다.")
+
+    if side_chest is None:
+        raise ValueError("측면 사진에서 가슴 깊이를 측정할 수 없습니다.")
+    front_width_cm = front_chest["width_pixels"] * front_scale["cm_per_pixel"]
+
+    side_depth_cm = side_chest["width_pixels"] * side_scale["cm_per_pixel"]
+
+    circumference_cm = calculate_ellipse_circumference(
+        front_width_cm,
+        side_depth_cm,
+    )
+
+    return {
+        "front_width_cm": front_width_cm,
+        "side_depth_cm": side_depth_cm,
+        "estimated_circumference_cm": circumference_cm,
+        "chest_ratio": front_chest.get("ratio"),
+    }

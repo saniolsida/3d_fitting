@@ -467,3 +467,27 @@
   color: #d92d20;
   font-weight: 600;
 }
+
+.chest-measurement-line {
+  position: absolute;
+  z-index: 2;
+  height: 3px;
+  background: #22c55e;
+  box-shadow: 0 0 0 1px rgb(255 255 255 / 80%);
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+.chest-measurement-line span {
+  position: absolute;
+  left: 50%;
+  bottom: 6px;
+  padding: 4px 8px;
+  color: white;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+  background: #22c55e;
+  border-radius: 6px;
+  transform: translateX(-50%);
+}

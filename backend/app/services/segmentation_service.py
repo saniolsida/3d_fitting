@@ -205,6 +205,7 @@ def find_widest_chest_width(
     segmentation_mask: np.ndarray,
     shoulder_center_x: float,
     shoulder_center_y: float,
+    shoulder_width: float,
     waist_center_x: float,
     waist_center_y: float,
     min_ratio: float = 0.20,
@@ -214,6 +215,8 @@ def find_widest_chest_width(
     """어깨와 허리 사이에서 가장 넓은 가슴 위치를 찾는다."""
 
     best_measurement = None
+
+    image_width = np.squeeze(segmentation_mask).shape[1]
 
     ratios = np.linspace(
         min_ratio,
@@ -239,6 +242,38 @@ def find_widest_chest_width(
             **measurement,
             "ratio": float(ratio),
         }
+
+        center_x_pixel = int(
+            np.clip(
+                round(center_x * (image_width - 1)),
+                0,
+                image_width - 1,
+            )
+        )
+
+        left_distance = center_x_pixel - candidate["left"]
+        right_distance = candidate["right"] - center_x_pixel
+
+        shorter_distance = min(left_distance, right_distance)
+        longer_distance = max(left_distance, right_distance)
+
+        if shorter_distance <= 0:
+            continue
+
+        # 한쪽 폭이 반대쪽보다 지나치게 넓다면 팔이 포함된 것으로 판단한다.
+        asymmetry_ratio = longer_distance / shorter_distance
+
+        if asymmetry_ratio > 1.25:
+            continue
+
+        candidate_width_ratio = (
+            candidate["normalized"]["right"] - candidate["normalized"]["left"]
+        )
+
+        maximum_chest_width = shoulder_width * 1.5
+
+        if candidate_width_ratio > maximum_chest_width:
+            continue
 
         if (
             best_measurement is None

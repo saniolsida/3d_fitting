@@ -19,6 +19,7 @@ from app.services.measurement_service import (
     estimate_hip_circumference,
     estimate_shoulder_width,
     estimate_waist_circumference,
+    estimate_chest_circumference,
 )
 from app.services.pose_quality_service import (
     analyze_front_pose_quality,
@@ -127,6 +128,7 @@ async def analyze_body(
         waist_measurement = None
         hip_measurement = None
         waist_to_hip_ratio = None
+        chest_measurement = None
 
         pose_is_acceptable = (
             front_pose_quality["is_acceptable"] and side_pose_quality["is_acceptable"]
@@ -161,6 +163,13 @@ async def analyze_body(
                 / hip_measurement["estimated_circumference_cm"]
             )
 
+            chest_measurement = estimate_chest_circumference(
+                front_chest=front_pose["widths"]["chest"],
+                side_chest=side_pose["widths"]["chest"],
+                front_scale=front_scale,
+                side_scale=side_scale,
+            )
+
     except ValueError as error:
         raise HTTPException(
             status_code=400,
@@ -175,6 +184,7 @@ async def analyze_body(
         },
         "measurements": {
             "shoulder": shoulder_measurement,
+            "chest": chest_measurement,
             "waist": waist_measurement,
             "hip": hip_measurement,
             "waist_to_hip_ratio": waist_to_hip_ratio,

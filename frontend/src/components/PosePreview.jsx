@@ -30,11 +30,25 @@ function PosePreview({ src, alt, pose }) {
 
     const waist = pose?.widths?.waist
     const hip = pose?.widths?.hip
+    const chest = pose?.widths?.chest
 
     return (
         <div className="image-preview">
             <img src={src} alt={alt} />
 
+            {chest?.normalized && (
+                <div
+                    className="chest-measurement-line"
+                    style={{
+                        left: `${chest.normalized.left * 100}%`,
+                        top: `${chest.normalized.y * 100}%`,
+                        width: `${(chest.normalized.right - chest.normalized.left) * 100
+                            }%`,
+                    }}
+                >
+                    {/* <span>가슴</span> */}
+                </div>
+            )}
             {waist?.normalized && (
                 <div
                     className="waist-measurement-line"
@@ -48,7 +62,7 @@ function PosePreview({ src, alt, pose }) {
                             }%`,
                     }}
                 >
-                    <span>허리</span>
+                    {/* <span>허리</span> */}
                 </div>
             )}
 
@@ -59,13 +73,13 @@ function PosePreview({ src, alt, pose }) {
                         left: `${hip.normalized.left * 100}%`,
                         top: `${hip.normalized.y * 100}%`,
                         width: `${(
-                                hip.normalized.right -
-                                hip.normalized.left
-                            ) * 100
+                            hip.normalized.right -
+                            hip.normalized.left
+                        ) * 100
                             }%`
                     }}
                 >
-                    <span>엉덩이</span>
+                    {/* <span>엉덩이</span> */}
                 </div>
             )}
             {pose?.detected && (
