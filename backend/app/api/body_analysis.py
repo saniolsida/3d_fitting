@@ -16,6 +16,8 @@ from app.services.image_service import (
 )
 from app.services.measurement_service import (
     calculate_pixel_scale,
+    estimate_hip_circumference,
+    estimate_shoulder_width,
     estimate_waist_circumference,
 )
 from app.services.pose_quality_service import (
@@ -93,6 +95,9 @@ async def analyze_body(
         front_for_analysis = resize_for_analysis(front)
         side_for_analysis = resize_for_analysis(side)
 
+        front_analysis_info = get_image_info(front_for_analysis)
+        side_analysis_info = get_image_info(side_for_analysis)
+
         front_quality = analyze_image_quality(front_for_analysis)
         side_quality = analyze_image_quality(side_for_analysis)
 
@@ -105,6 +110,7 @@ async def analyze_body(
         side_pose = detect_pose(
             side_for_analysis,
             waist_ratio=front_pose.get("waist_ratio"),
+            hip_ratio=front_pose.get("hip_ratio"),
         )
 
         side_pose_quality = analyze_side_pose_quality(side_pose)
@@ -117,13 +123,42 @@ async def analyze_body(
             "측면",
         )
 
-        waist_measurement = estimate_waist_circumference(
-            front_waist=front_pose["widths"]["waist"],
-            side_waist=side_pose["widths"]["waist"],
-            front_scale=front_scale,
-            side_scale=side_scale,
-            provided_waist_cm=waist,
+        waist_measurement = None
+        hip_measurement = None
+        waist_to_hip_ratio = None
+
+        pose_is_acceptable = (
+            front_pose_quality["is_acceptable"] and side_pose_quality["is_acceptable"]
         )
+
+        if front_pose_quality["is_acceptable"]:
+            shoulder_measurement = estimate_shoulder_width(
+                front_pose=front_pose,
+                front_scale=front_scale,
+                image_width=front_analysis_info["width"],
+                image_height=front_analysis_info["height"],
+            )
+
+        if pose_is_acceptable:
+            waist_measurement = estimate_waist_circumference(
+                front_waist=front_pose["widths"]["waist"],
+                side_waist=side_pose["widths"]["waist"],
+                front_scale=front_scale,
+                side_scale=side_scale,
+                provided_waist_cm=waist,
+            )
+
+            hip_measurement = estimate_hip_circumference(
+                front_hip=front_pose["widths"]["hip"],
+                side_hip=side_pose["widths"]["hip"],
+                front_scale=front_scale,
+                side_scale=side_scale,
+            )
+
+            waist_to_hip_ratio = (
+                waist_measurement["estimated_circumference_cm"]
+                / hip_measurement["estimated_circumference_cm"]
+            )
 
     except ValueError as error:
         raise HTTPException(
@@ -138,14 +173,17 @@ async def analyze_body(
             "waist": waist,
         },
         "measurements": {
+            "shoulder": shoulder_measurement,
             "waist": waist_measurement,
+            "hip": hip_measurement,
+            "waist_to_hip_ratio": waist_to_hip_ratio,
         },
         "images": {
             "front": {
                 "filename": front_image.filename,
                 "content_type": front_image.content_type,
                 "original": get_image_info(front),
-                "analysis": get_image_info(front_for_analysis),
+                "analysis": front_analysis_info,
                 "quality": front_quality,
                 "pose_quality": front_pose_quality,
                 "pose": front_pose,
@@ -155,7 +193,7 @@ async def analyze_body(
                 "filename": side_image.filename,
                 "content_type": side_image.content_type,
                 "original": get_image_info(side),
-                "analysis": get_image_info(side_for_analysis),
+                "analysis": side_analysis_info,
                 "quality": side_quality,
                 "pose_quality": side_pose_quality,
                 "pose": side_pose,

@@ -6,6 +6,7 @@ from app.services.segmentation_service import (
     analyze_segmentation_mask,
     measure_mask_width,
     find_narrowest_torso_width,
+    find_widest_hip_width,
 )
 
 MODEL_PATH = (
@@ -32,6 +33,7 @@ landmarker = PoseLandmarker.create_from_options(options)
 def detect_pose(
     image_bgr: np.ndarray,
     waist_ratio: float | None = None,
+    hip_ratio: float | None = None,
 ) -> dict:
     """OpenCV 이미지를 받아 신체 관절 좌표를 반환한다."""
 
@@ -66,6 +68,8 @@ def detect_pose(
     right_shoulder = pose_landmarks[12]
     left_hip = pose_landmarks[23]
     right_hip = pose_landmarks[24]
+    left_knee = pose_landmarks[25]
+    right_knee = pose_landmarks[26]
 
     shoulder_center_x = (left_shoulder.x + right_shoulder.x) / 2
 
@@ -74,6 +78,10 @@ def detect_pose(
     hip_center_x = (left_hip.x + right_hip.x) / 2
 
     hip_center_y = (left_hip.y + right_hip.y) / 2
+
+    knee_center_x = (left_knee.x + right_knee.x) / 2
+
+    knee_center_y = (left_knee.y + right_knee.y) / 2
 
     waist_width = None
     selected_waist_ratio = waist_ratio
@@ -116,6 +124,40 @@ def detect_pose(
 
             if waist_width is not None:
                 waist_width["ratio"] = selected_waist_ratio
+
+    hip_width = None
+    selected_hip_ratio = hip_ratio
+
+    if segmentation_mask is not None:
+        if selected_hip_ratio is None:
+            hip_width = find_widest_hip_width(
+                segmentation_mask,
+                hip_center_x=hip_center_x,
+                hip_center_y=hip_center_y,
+                knee_center_x=knee_center_x,
+                knee_center_y=knee_center_y,
+            )
+
+            if hip_width is not None:
+                selected_hip_ratio = hip_width["ratio"]
+
+        if selected_hip_ratio is None:
+            selected_hip_ratio = 0.15
+
+        if hip_width is None:
+            hip_x = hip_center_x + (knee_center_x - hip_center_x) * selected_hip_ratio
+
+            hip_y = hip_center_y + (knee_center_y - hip_center_y) * selected_hip_ratio
+
+            hip_width = measure_mask_width(
+                segmentation_mask,
+                normalized_y=hip_y,
+                normalized_center_x=hip_x,
+            )
+
+            if hip_width is not None:
+                hip_width["ratio"] = selected_hip_ratio
+
     landmarks = [
         {
             "index": index,
@@ -133,7 +175,9 @@ def detect_pose(
         "landmarks": landmarks,
         "segmentation": segmentation,
         "waist_ratio": selected_waist_ratio,
+        "hip_ratio": selected_hip_ratio,
         "widths": {
             "waist": waist_width,
+            "hip": hip_width,
         },
     }

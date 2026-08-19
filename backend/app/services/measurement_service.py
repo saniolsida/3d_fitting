@@ -1,6 +1,18 @@
 import math
 
 
+def calculate_ellipse_circumference(
+    front_width_cm: float,
+    side_depth_cm: float,
+) -> float:
+    """정면 지름과 측면 지름으로 타원 둘레를 계산한다."""
+
+    a = front_width_cm / 2
+    b = side_depth_cm / 2
+
+    return math.pi * (3 * (a + b) - math.sqrt((3 * a + b) * (a + 3 * b)))
+
+
 def estimate_waist_circumference(
     front_waist: dict | None,
     side_waist: dict | None,
@@ -19,12 +31,8 @@ def estimate_waist_circumference(
     front_width_cm = front_waist["width_pixels"] * front_scale["cm_per_pixel"]
     side_depth_cm = side_waist["width_pixels"] * side_scale["cm_per_pixel"]
 
-    # 타원의 반지름
-    a = front_width_cm / 2
-    b = side_depth_cm / 2
-
     # 라마누잔 타원 둘레 근사식
-    circumference_cm = math.pi * (3 * (a + b) - math.sqrt((3 * a + b) * (a + 3 * b)))
+    circumference_cm = calculate_ellipse_circumference(front_width_cm, side_depth_cm)
 
     result = {
         "front_width_cm": front_width_cm,
@@ -42,6 +50,37 @@ def estimate_waist_circumference(
         result["error_percent"] = abs(difference_cm) / provided_waist_cm * 100
 
     return result
+
+
+def estimate_hip_circumference(
+    front_hip: dict | None,
+    side_hip: dict | None,
+    front_scale: dict,
+    side_scale: dict,
+) -> dict:
+    """정면 폭과 측면 깊이로 엉덩이둘레를 추정한다."""
+
+    if front_hip is None:
+        raise ValueError("정면 사진에서 엉덩이 폭을 측정할 수 없습니다.")
+
+    if side_hip is None:
+        raise ValueError("측면 사진에서 엉덩이 깊이를 측정할 수 없습니다.")
+
+    front_width_cm = front_hip["width_pixels"] * front_scale["cm_per_pixel"]
+
+    side_depth_cm = side_hip["width_pixels"] * side_scale["cm_per_pixel"]
+
+    circumference_cm = calculate_ellipse_circumference(
+        front_width_cm,
+        side_depth_cm,
+    )
+
+    return {
+        "front_width_cm": front_width_cm,
+        "side_depth_cm": side_depth_cm,
+        "estimated_circumference_cm": circumference_cm,
+        "hip_ratio": front_hip.get("ratio"),
+    }
 
 
 def calculate_pixel_scale(
@@ -77,4 +116,42 @@ def calculate_pixel_scale(
         "silhouette_height_pixels": silhouette_height_pixels,
         "cm_per_pixel": cm_per_pixel,
         "pixels_per_cm": pixels_per_cm,
+    }
+
+
+def estimate_shoulder_width(
+    front_pose: dict,
+    front_scale: dict,
+    image_width: int,
+    image_height: int,
+) -> dict:
+    """정면 사진의 양쪽 어깨 관절 사이 거리를 계산한다."""
+
+    if not front_pose.get("detected"):
+        raise ValueError("정면 사진에서 어깨를 감지할 수 없습니다.")
+
+    landmarks = front_pose["landmarks"]
+
+    left_shoulder = landmarks[11]
+    right_shoulder = landmarks[12]
+
+    if left_shoulder["visibility"] < 0.5 or right_shoulder["visibility"] < 0.5:
+        raise ValueError("정면 사진에서 양쪽 어깨가 선명하게 보이지 않습니다.")
+
+    delta_x_pixels = (right_shoulder["x"] - left_shoulder["x"]) * image_width
+
+    delta_y_pixels = (right_shoulder["y"] - left_shoulder["y"]) * image_height
+
+    distance_pixels = math.hypot(
+        delta_x_pixels,
+        delta_y_pixels,
+    )
+
+    distance_cm = distance_pixels * front_scale["cm_per_pixel"]
+
+    return {
+        "width_pixels": distance_pixels,
+        "estimated_joint_width_cm": distance_cm,
+        "left_landmark_index": 11,
+        "right_landmark_index": 12,
     }
