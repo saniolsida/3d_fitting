@@ -1,6 +1,7 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from app.api.avatar import router as avatar_router
 from app.api.body_analysis import router as body_analysis_router
 
 app = FastAPI(
@@ -13,7 +14,7 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=allow_origins,
     allow_credentials=False,
-    allow_methods=["POST"],
+    allow_methods=["GET", "POST"],
     allow_headers=["*"],
 )
 
@@ -26,3 +27,4 @@ async def health_check():
 
 
 app.include_router(body_analysis_router)
+app.include_router(avatar_router)
