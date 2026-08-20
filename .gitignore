@@ -61,4 +61,8 @@ htmlcov/
 *.temp
 
 /backend/.venv-py313-backup/
+
+# Blender project files and automatic backups
+*.blend
+*.blend1
 /backend/models/smplx/
