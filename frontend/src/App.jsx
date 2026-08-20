@@ -10,7 +10,6 @@ const ALLOWED_IMAGE_TYPES = [
 ]
 
 const MAX_IMAGE_SIZE = 10 * 1024 * 1024
-const SHIRT_TEMPLATE_HEIGHT_CM = 187
 
 function App() {
   const [currentPage, setCurrentPage] = useState('registration')
@@ -241,20 +240,14 @@ function App() {
   const avatarUrl = avatarPath ? `http://127.0.0.1:8000${avatarPath}`
     : null
 
-  const avatarId = submittedData?.avatar?.avatar_id
+  const shirtPath = submittedData?.avatar?.garments?.find(
+    (garment) => garment.id === 'shirt',
+  )?.url
+  const shirtCacheKey = submittedData?.analysis_job_id
 
-  const shirtUrl = avatarId
-    ? `http://127.0.0.1:8000/avatar/${avatarId}/garments/shirt`
+  const shirtUrl = shirtPath
+    ? `http://127.0.0.1:8000${shirtPath}?job=${shirtCacheKey ?? 'current'}`
     : null
-
-  const avatarHeightCm = Number(
-    submittedData?.avatar?.height_cm
-      ?? submittedData?.body_info?.height,
-  )
-
-  const shirtScale = Number.isFinite(avatarHeightCm)
-    ? avatarHeightCm / SHIRT_TEMPLATE_HEIGHT_CM
-    : 1
 
   return (
     <main className="app">
@@ -526,7 +519,6 @@ function App() {
                 <AvatarViewer
                   avatarUrl={avatarUrl}
                   garmentUrl={isShirtVisible ? shirtUrl : null}
-                  garmentScale={shirtScale}
                   onLoadError={handleAvatarLoadError}
                 />
               )}

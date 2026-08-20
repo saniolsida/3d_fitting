@@ -15,7 +15,6 @@ router = APIRouter(
 PROJECT_DIR = Path(__file__).resolve().parents[3]
 AVATAR_PATH = PROJECT_DIR / "outputs" / "fitted_avatar.glb"
 AVATAR_OUTPUT_DIR = PROJECT_DIR / "outputs" / "avatars"
-GARMENT_TEMPLATE_DIR = PROJECT_DIR / "backend" / "models" / "garments"
 
 
 @router.get("/{avatar_id}/garments/{garment_id}")
@@ -32,10 +31,6 @@ async def get_generated_garment(
         ) from error
 
     garment_path = AVATAR_OUTPUT_DIR / (f"{normalized_avatar_id}_{garment_id}.glb")
-
-    # 아바타 전용 셔츠가 없으면 Blender에서 만든 공용 셔츠를 사용한다.
-    if garment_id == "shirt" and not garment_path.exists():
-        garment_path = GARMENT_TEMPLATE_DIR / "shirt_template.glb"
 
     if not garment_path.exists():
         raise HTTPException(

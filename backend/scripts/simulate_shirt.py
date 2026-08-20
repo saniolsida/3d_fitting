@@ -16,11 +16,11 @@ from pathlib import Path
 
 import bpy
 from mathutils import Vector
+from mathutils.kdtree import KDTree
 
 
-TEMPLATE_HEIGHT_M = 1.87
 SIMULATION_END_FRAME = 60
-BODY_CLEARANCE_M = 0.015
+BODY_CLEARANCE_M = 0.012
 
 
 def parse_arguments() -> argparse.Namespace:
@@ -68,92 +68,59 @@ def world_vertices(object_item: bpy.types.Object) -> list[Vector]:
     return [object_item.matrix_world @ vertex.co for vertex in object_item.data.vertices]
 
 
-def axis_bounds(points: list[Vector], axis: int) -> tuple[float, float]:
-    values = [point[axis] for point in points]
-    return min(values), max(values)
-
-
-def torso_vertices(
-    object_item: bpy.types.Object,
-    body_height_m: float,
-) -> list[Vector]:
-    lower_z = body_height_m * 0.50
-    upper_z = body_height_m * 0.78
-    points = world_vertices(object_item)
-    torso_points = [point for point in points if lower_z <= point.z <= upper_z]
-
-    if not torso_points:
-        raise RuntimeError("몸통 크기를 계산할 정점을 찾지 못했습니다.")
-
-    return torso_points
-
-
-def apply_object_scale(object_item: bpy.types.Object) -> None:
-    bpy.ops.object.select_all(action="DESELECT")
-    object_item.select_set(True)
-    bpy.context.view_layer.objects.active = object_item
-    bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
-
-
-def fit_shirt_before_simulation(
+def wrap_shirt_to_avatar(
     shirt: bpy.types.Object,
+    template_body: bpy.types.Object,
     avatar: bpy.types.Object,
-) -> float:
-    avatar_points = world_vertices(avatar)
-    avatar_min_z, avatar_max_z = axis_bounds(avatar_points, 2)
-    avatar_height_m = avatar_max_z - avatar_min_z
+) -> None:
+    template_vertices = world_vertices(template_body)
+    avatar_vertices = world_vertices(avatar)
 
-    height_scale = avatar_height_m / TEMPLATE_HEIGHT_M
-    shirt.scale = (
-        shirt.scale.x * height_scale,
-        shirt.scale.y * height_scale,
-        shirt.scale.z * height_scale,
-    )
-    apply_object_scale(shirt)
+    if len(template_vertices) != len(avatar_vertices):
+        raise RuntimeError(
+            "템플릿 몸과 개인 아바타의 정점 개수가 다릅니다: "
+            f"{len(template_vertices)} != {len(avatar_vertices)}",
+        )
 
-    avatar_torso = torso_vertices(avatar, avatar_height_m)
-    shirt_torso = torso_vertices(shirt, avatar_height_m)
+    template_tree = KDTree(len(template_vertices))
 
-    avatar_x = axis_bounds(avatar_torso, 0)
-    avatar_y = axis_bounds(avatar_torso, 1)
-    shirt_x = axis_bounds(shirt_torso, 0)
-    shirt_y = axis_bounds(shirt_torso, 1)
+    for vertex_index, coordinate in enumerate(template_vertices):
+        template_tree.insert(coordinate, vertex_index)
 
-    avatar_width = avatar_x[1] - avatar_x[0]
-    avatar_depth = avatar_y[1] - avatar_y[0]
-    shirt_width = shirt_x[1] - shirt_x[0]
-    shirt_depth = shirt_y[1] - shirt_y[0]
+    template_tree.balance()
 
-    width_scale = max(
-        (avatar_width + BODY_CLEARANCE_M * 2) / shirt_width,
-        1.0,
-    )
-    depth_scale = max(
-        (avatar_depth + BODY_CLEARANCE_M * 2) / shirt_depth,
-        1.0,
-    )
+    shirt_inverse_matrix = shirt.matrix_world.inverted()
+    avatar_normal_matrix = avatar.matrix_world.to_3x3().inverted().transposed()
+    mapping_distances: list[float] = []
 
-    shirt.scale.x *= width_scale
-    shirt.scale.y *= depth_scale
+    for shirt_vertex in shirt.data.vertices:
+        shirt_world_coordinate = shirt.matrix_world @ shirt_vertex.co
+        _, body_vertex_index, distance = template_tree.find(
+            shirt_world_coordinate,
+        )
+        mapping_distances.append(distance)
 
-    avatar_center_x = (avatar_x[0] + avatar_x[1]) / 2
-    avatar_center_y = (avatar_y[0] + avatar_y[1]) / 2
-    shirt_center_x = (shirt_x[0] + shirt_x[1]) / 2
-    shirt_center_y = (shirt_y[0] + shirt_y[1]) / 2
+        avatar_vertex = avatar.data.vertices[body_vertex_index]
+        avatar_world_coordinate = avatar.matrix_world @ avatar_vertex.co
+        avatar_world_normal = (
+            avatar_normal_matrix @ avatar_vertex.normal
+        ).normalized()
 
-    shirt.location.x += avatar_center_x - shirt_center_x
-    shirt.location.y += avatar_center_y - shirt_center_y
-    apply_object_scale(shirt)
+        fitted_world_coordinate = (
+            avatar_world_coordinate
+            + avatar_world_normal * BODY_CLEARANCE_M
+        )
+        shirt_vertex.co = shirt_inverse_matrix @ fitted_world_coordinate
+
+    shirt.data.update()
 
     print(
-        "SHIRT_SCALE:"
-        f"height={height_scale:.4f},"
-        f"width={width_scale:.4f},"
-        f"depth={depth_scale:.4f}",
+        "SHIRT_WRAP:"
+        f"vertices={len(mapping_distances)},"
+        f"average_source_distance={sum(mapping_distances) / len(mapping_distances):.6f},"
+        f"maximum_source_distance={max(mapping_distances):.6f}",
         flush=True,
     )
-
-    return avatar_height_m
 
 
 def add_avatar_collision(avatar: bpy.types.Object) -> None:
@@ -188,6 +155,11 @@ def configure_shirt_cloth(shirt: bpy.types.Object) -> bpy.types.ClothModifier:
     bpy.ops.ptcache.free_bake_all()
 
     cloth_modifier.settings.quality = 8
+    cloth_modifier.settings.tension_stiffness = 40.0
+    cloth_modifier.settings.compression_stiffness = 40.0
+    cloth_modifier.settings.shear_stiffness = 20.0
+    cloth_modifier.settings.bending_stiffness = 1.0
+    cloth_modifier.settings.pin_stiffness = 25.0
     cloth_modifier.collision_settings.use_collision = True
     cloth_modifier.collision_settings.collision_quality = 6
     cloth_modifier.collision_settings.distance_min = 0.005
@@ -200,19 +172,111 @@ def configure_shirt_cloth(shirt: bpy.types.Object) -> bpy.types.ClothModifier:
     return cloth_modifier
 
 
+def create_shoulder_pin_group(
+    shirt: bpy.types.Object,
+    avatar: bpy.types.Object,
+    cloth_modifier: bpy.types.ClothModifier,
+) -> None:
+    avatar_points = world_vertices(avatar)
+    minimum_z = min(point.z for point in avatar_points)
+    maximum_z = max(point.z for point in avatar_points)
+    body_height = maximum_z - minimum_z
+    center_x = (
+        min(point.x for point in avatar_points)
+        + max(point.x for point in avatar_points)
+    ) / 2
+
+    minimum_pin_z = minimum_z + body_height * 0.79
+    maximum_pin_x_distance = body_height * 0.24
+    pin_group = shirt.vertex_groups.get("Shoulder_Pin")
+
+    if pin_group is None:
+        pin_group = shirt.vertex_groups.new(name="Shoulder_Pin")
+
+    pinned_vertex_indexes = []
+
+    for vertex in shirt.data.vertices:
+        world_coordinate = shirt.matrix_world @ vertex.co
+
+        if (
+            world_coordinate.z >= minimum_pin_z
+            and abs(world_coordinate.x - center_x) <= maximum_pin_x_distance
+        ):
+            pinned_vertex_indexes.append(vertex.index)
+
+    if not pinned_vertex_indexes:
+        raise RuntimeError("셔츠에서 어깨 고정 정점을 찾지 못했습니다.")
+
+    pin_group.add(
+        pinned_vertex_indexes,
+        1.0,
+        "REPLACE",
+    )
+    cloth_modifier.settings.vertex_group_mass = pin_group.name
+
+    print(
+        f"SHIRT_PIN:vertices={len(pinned_vertex_indexes)}",
+        flush=True,
+    )
+
+
+def evaluated_maximum_edge_length(object_item: bpy.types.Object) -> float:
+    dependency_graph = bpy.context.evaluated_depsgraph_get()
+    evaluated_object = object_item.evaluated_get(dependency_graph)
+    evaluated_mesh = evaluated_object.to_mesh()
+    world_matrix = evaluated_object.matrix_world
+    maximum_length = 0.0
+
+    try:
+        for edge in evaluated_mesh.edges:
+            start = world_matrix @ evaluated_mesh.vertices[edge.vertices[0]].co
+            end = world_matrix @ evaluated_mesh.vertices[edge.vertices[1]].co
+            maximum_length = max(maximum_length, (end - start).length)
+    finally:
+        evaluated_object.to_mesh_clear()
+
+    return maximum_length
+
+
 def simulate_cloth(shirt: bpy.types.Object) -> None:
     scene = bpy.context.scene
     scene.frame_start = 1
     scene.frame_end = SIMULATION_END_FRAME
     scene.frame_set(1)
+    initial_maximum_edge = evaluated_maximum_edge_length(shirt)
+    maximum_allowed_edge = initial_maximum_edge * 1.8
+    last_stable_frame = 1
 
     for frame in range(1, SIMULATION_END_FRAME + 1):
         scene.frame_set(frame)
         bpy.context.view_layer.update()
+        maximum_edge = evaluated_maximum_edge_length(shirt)
+
+        if maximum_edge <= maximum_allowed_edge:
+            last_stable_frame = frame
+        else:
+            print(
+                "SHIRT_UNSTABLE:"
+                f"frame={frame},"
+                f"maximum_edge={maximum_edge:.6f},"
+                f"allowed={maximum_allowed_edge:.6f}",
+                flush=True,
+            )
+            break
 
         if frame % 10 == 0:
             progress = 35 + round(frame / SIMULATION_END_FRAME * 50)
             report_progress(progress, f"Cloth 시뮬레이션 {frame}/{SIMULATION_END_FRAME}")
+
+    scene.frame_set(last_stable_frame)
+    bpy.context.view_layer.update()
+
+    print(
+        "SHIRT_FINAL_FRAME:"
+        f"frame={last_stable_frame},"
+        f"maximum_edge={evaluated_maximum_edge_length(shirt):.6f}",
+        flush=True,
+    )
 
 
 def create_evaluated_export_object(shirt: bpy.types.Object) -> bpy.types.Object:
@@ -257,15 +321,21 @@ def main() -> None:
 
     report_progress(5, "물리 템플릿을 준비하고 있습니다.")
     remove_object("Shirt_Export")
-    remove_object("Template_Body")
+
+    template_body = bpy.data.objects.get("Template_Body")
+
+    if template_body is None:
+        raise RuntimeError("템플릿에서 Template_Body 객체를 찾을 수 없습니다.")
 
     report_progress(15, "개인 아바타를 불러오고 있습니다.")
     avatar = import_avatar(avatar_path)
     add_avatar_collision(avatar)
-    configure_shirt_cloth(shirt)
+    cloth_modifier = configure_shirt_cloth(shirt)
 
-    report_progress(25, "셔츠의 초기 크기를 체형에 맞추고 있습니다.")
-    fit_shirt_before_simulation(shirt, avatar)
+    report_progress(25, "셔츠를 개인 체형의 표면에 맞추고 있습니다.")
+    wrap_shirt_to_avatar(shirt, template_body, avatar)
+    create_shoulder_pin_group(shirt, avatar, cloth_modifier)
+    remove_object("Template_Body")
 
     report_progress(35, "Cloth 시뮬레이션을 시작합니다.")
     simulate_cloth(shirt)

@@ -16,16 +16,10 @@ function AvatarModel({ avatarUrl }) {
 
 function GarmentModel({
     garmentUrl,
-    garmentScale,
 }) {
     const { scene } = useGLTF(garmentUrl)
 
-    return (
-        <primitive
-            object={scene}
-            scale={garmentScale}
-        />
-    )
+    return <primitive object={scene} />
 }
 function LoadingAvatar() {
     return (
@@ -41,7 +35,6 @@ function LoadingAvatar() {
 function AvatarViewer({
     avatarUrl,
     garmentUrl,
-    garmentScale = 1,
     onLoadError,
 }
 ) {
@@ -83,7 +76,6 @@ function AvatarViewer({
                             {garmentUrl && (
                                 <GarmentModel
                                     garmentUrl={garmentUrl}
-                                    garmentScale={garmentScale}
                                 />
                             )}
                         </Bounds>

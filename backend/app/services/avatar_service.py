@@ -13,6 +13,9 @@ from collections.abc import Callable
 from app.services.garment_service import (
     create_test_top_mesh,
 )
+from app.services.blender_garment_service import (
+    create_physics_shirt,
+)
 
 Gender = Literal["male", "female"]
 
@@ -342,6 +345,8 @@ def create_fitted_avatar(
 
     test_top_path = AVATAR_OUTPUT_DIR / f"{avatar_id}_test_top.glb"
 
+    shirt_path = AVATAR_OUTPUT_DIR / f"{avatar_id}_shirt.glb"
+
     metadata_path = AVATAR_OUTPUT_DIR / f"{avatar_id}.json"
 
     mesh.export(
@@ -356,8 +361,20 @@ def create_fitted_avatar(
 
     if progress_callback is not None:
         progress_callback(
-            98,
-            "3D 모델 저장을 완료하고 있습니다.",
+            96,
+            "셔츠 물리 시뮬레이션을 준비하고 있습니다.",
+        )
+
+    create_physics_shirt(
+        avatar_path=glb_path,
+        output_path=shirt_path,
+        progress_callback=progress_callback,
+    )
+
+    if progress_callback is not None:
+        progress_callback(
+            99,
+            "아바타와 셔츠 저장을 완료하고 있습니다.",
         )
 
     result = {
@@ -368,7 +385,12 @@ def create_fitted_avatar(
                 "id": "test_top",
                 "name": "테스트 상의",
                 "url": (f"/avatar/{avatar_id}/garments/test_top"),
-            }
+            },
+            {
+                "id": "shirt",
+                "name": "물리 시뮬레이션 셔츠",
+                "url": f"/avatar/{avatar_id}/garments/shirt",
+            },
         ],
         "gender": gender,
         "height_cm": height_cm,
