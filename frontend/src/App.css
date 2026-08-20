@@ -544,10 +544,47 @@
   margin: 0 auto;
 }
 
+.avatar-garment-controls {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 20px;
+}
+
+.garment-toggle-button {
+  min-width: 120px;
+  padding: 11px 18px;
+
+  border: 1px solid #5865f2;
+  border-radius: 10px;
+
+  color: #ffffff;
+  background-color: #5865f2;
+
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 8px 18px rgb(88 101 242 / 20%);
+
+  transition:
+    transform 0.2s ease,
+    background-color 0.2s ease,
+    box-shadow 0.2s ease;
+}
+
+.garment-toggle-button:hover {
+  background-color: #4752c4;
+  transform: translateY(-1px);
+  box-shadow: 0 10px 22px rgb(88 101 242 / 28%);
+}
+
+.garment-toggle-button:focus-visible {
+  outline: 3px solid rgb(88 101 242 / 25%);
+  outline-offset: 3px;
+}
+
 .avatar-viewer {
   width: 100%;
   height: 680px;
-  margin-top: 32px;
+  margin-top: 16px;
   overflow: hidden;
 
   border: 1px solid #e4e7ec;

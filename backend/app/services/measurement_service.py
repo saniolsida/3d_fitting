@@ -185,3 +185,204 @@ def estimate_chest_circumference(
         "estimated_circumference_cm": circumference_cm,
         "chest_ratio": front_chest.get("ratio"),
     }
+
+
+def _landmark_distance_cm(
+    start: dict,
+    end: dict,
+    image_width: int,
+    image_height: int,
+    cm_per_pixel: float,
+) -> float:
+    """두 랜드마크 사이의 2D 거리를 cm로 변환한다."""
+
+    delta_x_pixels = (end["x"] - start["x"]) * image_width
+
+    delta_y_pixels = (end["y"] - start["y"]) * image_height
+
+    distance_pixels = math.hypot(
+        delta_x_pixels,
+        delta_y_pixels,
+    )
+
+    return distance_pixels * cm_per_pixel
+
+
+def _move_landmark_toward(
+    start: dict,
+    target: dict,
+    ratio: float,
+) -> dict:
+    """랜드마크를 다른 랜드마크 방향으로 일정 비율 이동한다."""
+
+    return {
+        "x": start["x"] + (target["x"] - start["x"]) * ratio,
+        "y": start["y"] + (target["y"] - start["y"]) * ratio,
+        "z": start["z"] + (target["z"] - start["z"]) * ratio,
+    }
+
+
+def estimate_body_segment_lengths(
+    front_pose: dict,
+    front_scale: dict,
+    image_width: int,
+    image_height: int,
+) -> dict:
+    """정면 자세에서 팔·다리·상체 길이를 추정한다."""
+
+    if not front_pose.get("detected"):
+        return {
+            "is_acceptable": False,
+            "warnings": ["정면 사진에서 자세를 감지할 수 없습니다."],
+        }
+
+    landmarks = front_pose["landmarks"]
+    required_indexes = {
+        "왼쪽 어깨": 11,
+        "오른쪽 어깨": 12,
+        "왼쪽 팔꿈치": 13,
+        "오른쪽 팔꿈치": 14,
+        "왼쪽 손목": 15,
+        "오른쪽 손목": 16,
+        "왼쪽 골반": 23,
+        "오른쪽 골반": 24,
+        "왼쪽 무릎": 25,
+        "오른쪽 무릎": 26,
+        "왼쪽 발목": 27,
+        "오른쪽 발목": 28,
+    }
+
+    invisible_landmarks = [
+        name
+        for name, index in required_indexes.items()
+        if landmarks[index]["visibility"] < 0.5
+    ]
+
+    if invisible_landmarks:
+        return {
+            "is_acceptable": False,
+            "warnings": [
+                "다음 관절이 선명하지 않습니다: " + ", ".join(invisible_landmarks)
+            ],
+        }
+
+    cm_per_pixel = front_scale["cm_per_pixel"]
+    real_height_cm = front_scale["real_height_cm"]
+
+    def path_length_cm(
+        indexes: list[int],
+    ) -> float:
+        total_length_cm = 0.0
+
+        for start_index, end_index in zip(
+            indexes,
+            indexes[1:],
+        ):
+            total_length_cm += _landmark_distance_cm(
+                landmarks[start_index],
+                landmarks[end_index],
+                image_width,
+                image_height,
+                cm_per_pixel,
+            )
+        return total_length_cm
+
+    left_arm_cm = path_length_cm([11, 13, 15])
+    right_arm_cm = path_length_cm([12, 14, 16])
+
+    left_leg_cm = path_length_cm([23, 25, 27])
+    right_leg_cm = path_length_cm([24, 26, 28])
+
+    hip_correction_ratio = 0.15
+
+    adjusted_left_hip = _move_landmark_toward(
+        landmarks[23],
+        landmarks[11],
+        hip_correction_ratio,
+    )
+
+    adjusted_right_hip = _move_landmark_toward(
+        landmarks[24],
+        landmarks[12],
+        hip_correction_ratio,
+    )
+
+    adjusted_left_leg_cm = _landmark_distance_cm(
+        adjusted_left_hip,
+        landmarks[25],
+        image_width,
+        image_height,
+        cm_per_pixel,
+    ) + _landmark_distance_cm(
+        landmarks[25],
+        landmarks[27],
+        image_width,
+        image_height,
+        cm_per_pixel,
+    )
+
+    adjusted_right_leg_cm = _landmark_distance_cm(
+        adjusted_right_hip,
+        landmarks[26],
+        image_width,
+        image_height,
+        cm_per_pixel,
+    ) + _landmark_distance_cm(
+        landmarks[26],
+        landmarks[28],
+        image_width,
+        image_height,
+        cm_per_pixel,
+    )
+
+    adjusted_average_leg_cm = (adjusted_left_leg_cm + adjusted_right_leg_cm) / 2
+
+    average_arm_cm = (left_arm_cm + right_arm_cm) / 2
+
+    average_leg_cm = (left_leg_cm + right_leg_cm) / 2
+
+    shoulder_center = {
+        "x": (landmarks[11]["x"] + landmarks[12]["x"]) / 2,
+        "y": (landmarks[11]["y"] + landmarks[12]["y"]) / 2,
+    }
+
+    hip_center = {
+        "x": (landmarks[23]["x"] + landmarks[24]["x"]) / 2,
+        "y": (landmarks[23]["y"] + landmarks[24]["y"]) / 2,
+    }
+
+    torso_length_cm = _landmark_distance_cm(
+        shoulder_center,
+        hip_center,
+        image_width,
+        image_height,
+        cm_per_pixel,
+    )
+
+    return {
+        "is_acceptable": True,
+        "warnings": [],
+        "arm": {
+            "left_cm": left_arm_cm,
+            "right_cm": right_arm_cm,
+            "average_cm": average_arm_cm,
+            "height_ratio": (average_arm_cm / real_height_cm),
+        },
+        "leg": {
+            "left_cm": left_leg_cm,
+            "right_cm": right_leg_cm,
+            "average_cm": average_leg_cm,
+            "height_ratio": (average_leg_cm / real_height_cm),
+            "adjusted_pelvis_to_ankle": {
+                "left_cm": adjusted_left_leg_cm,
+                "right_cm": adjusted_right_leg_cm,
+                "average_cm": adjusted_average_leg_cm,
+                "height_ratio": (adjusted_average_leg_cm / real_height_cm),
+                "hip_correction_ratio": (hip_correction_ratio),
+            },
+        },
+        "torso": {
+            "length_cm": torso_length_cm,
+            "height_ratio": (torso_length_cm / real_height_cm),
+        },
+    }

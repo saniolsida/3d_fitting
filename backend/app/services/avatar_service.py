@@ -10,6 +10,9 @@ import smplx
 import torch
 import trimesh
 from collections.abc import Callable
+from app.services.garment_service import (
+    create_test_top_mesh,
+)
 
 Gender = Literal["male", "female"]
 
@@ -79,6 +82,86 @@ def generate_geometry(
     joints[:, 1] += floor_offset
 
     return vertices, joints
+
+
+def measure_joint_path_cm(
+    joints: np.ndarray,
+    indexes: list[int],
+) -> float:
+    """여러 관절을 연결한 3D 경로 길이를 cm로 계산한다."""
+
+    total_length_m = 0.0
+
+    for start_index, end_index in zip(
+        indexes,
+        indexes[1:],
+    ):
+        total_length_m += np.linalg.norm(joints[end_index] - joints[start_index])
+    return float(total_length_m * 100)
+
+
+def measure_avatar_body_segments(
+    joints: np.ndarray,
+    height_cm: float,
+) -> dict:
+    """SMPL-X 아바타의 팔·다리·상체 길이를 계산한다."""
+
+    # SMPL-X 관절 번호
+    # 골반: 1, 2
+    # 무릎: 4, 5
+    # 발목: 7, 8
+    # 어깨: 16, 17
+    # 팔꿈치: 18, 19
+    # 손목: 20, 21
+
+    left_arm_cm = measure_joint_path_cm(
+        joints,
+        [16, 18, 20],
+    )
+
+    right_arm_cm = measure_joint_path_cm(
+        joints,
+        [17, 19, 21],
+    )
+
+    left_leg_cm = measure_joint_path_cm(
+        joints,
+        [1, 4, 7],
+    )
+
+    right_leg_cm = measure_joint_path_cm(
+        joints,
+        [2, 5, 8],
+    )
+
+    average_arm_cm = (left_arm_cm + right_arm_cm) / 2
+
+    average_leg_cm = (left_leg_cm + right_leg_cm) / 2
+
+    shoulder_center = (joints[16] + joints[17]) / 2
+
+    hip_center = (joints[1] + joints[2]) / 2
+
+    torso_length_cm = float(np.linalg.norm(shoulder_center - hip_center) * 100)
+
+    return {
+        "arm": {
+            "left_cm": left_arm_cm,
+            "right_cm": right_arm_cm,
+            "average_cm": average_arm_cm,
+            "height_ratio": (average_arm_cm / height_cm),
+        },
+        "leg": {
+            "left_cm": left_leg_cm,
+            "right_cm": right_leg_cm,
+            "average_cm": average_leg_cm,
+            "height_ratio": (average_leg_cm / height_cm),
+        },
+        "torso": {
+            "length_cm": torso_length_cm,
+            "height_ratio": (torso_length_cm / height_cm),
+        },
+    }
 
 
 def measure_section(
@@ -227,18 +310,27 @@ def create_fitted_avatar(
         hip_ratio=hip_ratio,
     )
 
-    vertices, _ = generate_geometry(
+    vertices, joints = generate_geometry(
         model=model,
         beta_values=optimization_result.x,
         height_cm=height_cm,
     )
 
+    fitted_body_segments = measure_avatar_body_segments(
+        joints=joints,
+        height_cm=height_cm,
+    )
     mesh = trimesh.Trimesh(
         vertices=vertices,
         faces=model.faces,
         process=False,
     )
 
+    test_top_mesh = create_test_top_mesh(
+        vertices=vertices,
+        faces=model.faces,
+        joints=joints,
+    )
     avatar_id = uuid4().hex
 
     AVATAR_OUTPUT_DIR.mkdir(
@@ -248,10 +340,17 @@ def create_fitted_avatar(
 
     glb_path = AVATAR_OUTPUT_DIR / f"{avatar_id}.glb"
 
+    test_top_path = AVATAR_OUTPUT_DIR / f"{avatar_id}_test_top.glb"
+
     metadata_path = AVATAR_OUTPUT_DIR / f"{avatar_id}.json"
 
     mesh.export(
         glb_path,
+        file_type="glb",
+    )
+
+    test_top_mesh.export(
+        test_top_path,
         file_type="glb",
     )
 
@@ -264,6 +363,13 @@ def create_fitted_avatar(
     result = {
         "avatar_id": avatar_id,
         "avatar_url": f"/avatar/{avatar_id}",
+        "garments": [
+            {
+                "id": "test_top",
+                "name": "테스트 상의",
+                "url": (f"/avatar/{avatar_id}/garments/test_top"),
+            }
+        ],
         "gender": gender,
         "height_cm": height_cm,
         "betas": optimization_result.x.tolist(),
@@ -279,6 +385,7 @@ def create_fitted_avatar(
             "waist": float(fitted_measurements[1]),
             "hip": float(fitted_measurements[2]),
         },
+        "fitted_body_segments_cm": fitted_body_segments,
     }
 
     metadata_path.write_text(

@@ -208,8 +208,8 @@ def find_widest_chest_width(
     shoulder_width: float,
     waist_center_x: float,
     waist_center_y: float,
-    min_ratio: float = 0.20,
-    max_ratio: float = 0.70,
+    min_ratio: float = 0.40,
+    max_ratio: float = 0.65,
     sample_count: int = 26,
 ) -> dict | None:
     """어깨와 허리 사이에서 가장 넓은 가슴 위치를 찾는다."""

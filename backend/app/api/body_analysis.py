@@ -20,6 +20,7 @@ from app.services.measurement_service import (
     estimate_shoulder_width,
     estimate_waist_circumference,
     estimate_chest_circumference,
+    estimate_body_segment_lengths,
 )
 from app.services.pose_quality_service import (
     analyze_front_pose_quality,
@@ -207,6 +208,7 @@ async def analyze_body(
             "측면",
         )
 
+        body_segment_measurement = None
         shoulder_measurement = None
         waist_measurement = None
         hip_measurement = None
@@ -223,6 +225,13 @@ async def analyze_body(
 
         if front_pose_quality["is_acceptable"]:
             shoulder_measurement = estimate_shoulder_width(
+                front_pose=front_pose,
+                front_scale=front_scale,
+                image_width=front_analysis_info["width"],
+                image_height=front_analysis_info["height"],
+            )
+
+            body_segment_measurement = estimate_body_segment_lengths(
                 front_pose=front_pose,
                 front_scale=front_scale,
                 image_width=front_analysis_info["width"],
@@ -332,6 +341,7 @@ async def analyze_body(
         },
         "measurements": {
             "shoulder": shoulder_measurement,
+            "body_segments": body_segment_measurement,
             "chest": chest_measurement,
             "waist": waist_measurement,
             "hip": hip_measurement,

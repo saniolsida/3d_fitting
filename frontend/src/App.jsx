@@ -10,6 +10,7 @@ const ALLOWED_IMAGE_TYPES = [
 ]
 
 const MAX_IMAGE_SIZE = 10 * 1024 * 1024
+const SHIRT_TEMPLATE_HEIGHT_CM = 187
 
 function App() {
   const [currentPage, setCurrentPage] = useState('registration')
@@ -34,6 +35,7 @@ function App() {
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [submitError, setSubmitError] = useState('')
   const [jobProgress, setJobProgress] = useState(null)
+  const [isShirtVisible, setIsShirtVisible] = useState(true)
 
   useEffect(() => {
     if (!frontImage) {
@@ -131,6 +133,7 @@ function App() {
 
     setIsSubmitting(true)
     setJobProgress(0)
+    setIsShirtVisible(true)
     setSubmittedData(null)
     setSubmitError('')
     setCurrentPage('avatar')
@@ -237,6 +240,21 @@ function App() {
   const avatarPath = submittedData?.avatar?.avatar_url
   const avatarUrl = avatarPath ? `http://127.0.0.1:8000${avatarPath}`
     : null
+
+  const avatarId = submittedData?.avatar?.avatar_id
+
+  const shirtUrl = avatarId
+    ? `http://127.0.0.1:8000/avatar/${avatarId}/garments/shirt`
+    : null
+
+  const avatarHeightCm = Number(
+    submittedData?.avatar?.height_cm
+      ?? submittedData?.body_info?.height,
+  )
+
+  const shirtScale = Number.isFinite(avatarHeightCm)
+    ? avatarHeightCm / SHIRT_TEMPLATE_HEIGHT_CM
+    : 1
 
   return (
     <main className="app">
@@ -492,9 +510,23 @@ function App() {
             <>
               <p className="eyebrow">3D AVATAR</p>
               <h2>생성된 아바타를 확인해보세요.</h2>
+              <div className="avatar-garment-controls">
+                <button
+                  type="button"
+                  className="garment-toggle-button"
+                  aria-pressed={isShirtVisible}
+                  onClick={() => {
+                    setIsShirtVisible((isVisible) => !isVisible)
+                  }}
+                >
+                  {isShirtVisible ? '셔츠 벗기' : '셔츠 입기'}
+                </button>
+              </div>
               {avatarUrl && (
                 <AvatarViewer
                   avatarUrl={avatarUrl}
+                  garmentUrl={isShirtVisible ? shirtUrl : null}
+                  garmentScale={shirtScale}
                   onLoadError={handleAvatarLoadError}
                 />
               )}
