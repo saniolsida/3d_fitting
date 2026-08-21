@@ -1,0 +1,36 @@
+{"kind":"deck","id":"pr/ske6m6","name":"Deck"}
+{"kind":"layout","layoutId":"9b2e6877-ad9d-4143-aa35-addeb288c569","name":"Master","type":"master"}
+{"kind":"layout","layoutId":"dc6a81ee-9a5f-4326-b69c-0830170f2fc7","name":"Title Slide","type":"title"}
+{"kind":"slide","id":"sl/gqlilr","slide":1,"title":"프로젝트 아키텍처","textShapes":20}
+{"kind":"textbox","id":"sh/hofu18ni","slide":1,"name":"slide-title","text":"프로젝트 아키텍처","textPreview":"프로젝트 아키텍처","textChars":9,"textLines":1,"bbox":[52,42,700,52]}
+{"kind":"textbox","id":"sh/ulobqtor","slide":1,"name":"slide-subtitle","text":"사진 입력부터 개인화 3D 아바타와 물리 의상 생성까지","textPreview":"사진 입력부터 개인화 3D 아바타와 물리 의상 생성까지","textChars":30,"textLines":1,"bbox":[54,98,760,30]}
+{"kind":"shape","id":"sh/fmxczy5c","slide":1,"name":"frontend-card","bbox":[48,174,180,310]}
+{"kind":"textbox","id":"sh/4rqtwn6t","slide":1,"name":"frontend-number","text":"1","textPreview":"1","textChars":1,"textLines":1,"bbox":[66,192,42,42]}
+{"kind":"textbox","id":"sh/pszupsne","slide":1,"name":"frontend-title","text":"React Web","textPreview":"React Web","textChars":9,"textLines":1,"bbox":[66,248,144,34]}
+{"kind":"textbox","id":"sh/2pobudon","slide":1,"name":"frontend-body","text":"신체 정보 입력\n정면·측면 사진 업로드\n진행률 및 오류 표시","textPreview":"신체 정보 입력 | 정면·측면 사진 업로드 | 진행률 및 오류 표시","textChars":33,"textLines":3,"bbox":[66,296,144,168]}
+{"kind":"shape","id":"sh/3qxcni58","slide":1,"name":"api-card","bbox":[260,174,172,310]}
+{"kind":"textbox","id":"sh/kvmtkj6p","slide":1,"name":"api-number","text":"2","textPreview":"2","textChars":1,"textLines":1,"bbox":[278,192,42,42]}
+{"kind":"textbox","id":"sh/lwvatona","slide":1,"name":"api-title","text":"FastAPI","textPreview":"FastAPI","textChars":7,"textLines":1,"bbox":[278,248,136,34]}
+{"kind":"textbox","id":"sh/pwvy50ja","slide":1,"name":"api-body","text":"FormData 수신\n분석 작업 관리\n진행률 API 제공","textPreview":"FormData 수신 | 분석 작업 관리 | 진행률 API 제공","textChars":31,"textLines":3,"bbox":[278,296,136,168]}
+{"kind":"shape","id":"sh/4vmxwvip","slide":1,"name":"vision-card","bbox":[464,174,202,310]}
+{"kind":"textbox","id":"sh/3udg3q14","slide":1,"name":"vision-number","text":"3","textPreview":"3","textChars":1,"textLines":1,"bbox":[482,192,42,42]}
+{"kind":"textbox","id":"sh/2t4ful0j","slide":1,"name":"vision-title","text":"CV Analysis","textPreview":"CV Analysis","textChars":11,"textLines":1,"bbox":[482,248,166,34]}
+{"kind":"textbox","id":"sh/d0fy90j6","slide":1,"name":"vision-body","text":"OpenCV 이미지 전처리\nMediaPipe 포즈·마스크\n가슴·허리·엉덩이 추정","textPreview":"OpenCV 이미지 전처리 | MediaPipe 포즈·마스크 | 가슴·허리·엉덩이 추정","textChars":44,"textLines":3,"bbox":[482,296,166,168]}
+{"kind":"shape","id":"sh/cz6x0vil","slide":1,"name":"generation-card","bbox":[698,174,226,310]}
+{"kind":"textbox","id":"sh/ryxg7q10","slide":1,"name":"generation-number","text":"4","textPreview":"4","textChars":1,"textLines":1,"bbox":[716,192,42,42]}
+{"kind":"textbox","id":"sh/qxofy50v","slide":1,"name":"generation-title","text":"3D Generation","textPreview":"3D Generation","textChars":13,"textLines":1,"bbox":[716,248,190,34]}
+{"kind":"textbox","id":"sh/14zydkzi","slide":1,"name":"generation-body","text":"SMPL-X 체형 최적화\nPyTorch 모델 추론\nBlender Cloth·Collision","textPreview":"SMPL-X 체형 최적화 | PyTorch 모델 추론 | Blender Cloth·Collision","textChars":51,"textLines":3,"bbox":[716,296,190,168]}
+{"kind":"shape","id":"sh/036h4fix","slide":1,"name":"result-card","bbox":[956,174,276,310]}
+{"kind":"textbox","id":"sh/kjy9wnu5","slide":1,"name":"result-number","text":"5","textPreview":"5","textChars":1,"textLines":1,"bbox":[974,192,42,42]}
+{"kind":"textbox","id":"sh/5k7qpsbq","slide":1,"name":"result-title","text":"3D Result","textPreview":"3D Result","textChars":9,"textLines":1,"bbox":[974,248,240,34]}
+{"kind":"textbox","id":"sh/ihgrudcz","slide":1,"name":"result-body","text":"Avatar GLB + Shirt GLB\nJSON 측정 결과 저장\nThree.js 가상 피팅 출력","textPreview":"Avatar GLB + Shirt GLB | JSON 측정 결과 저장 | Three.js 가상 피팅 출력","textChars":54,"textLines":3,"bbox":[974,296,240,168]}
+{"kind":"shape","id":"sh/jip8nitk","slide":1,"bbox":[228,329,32,0]}
+{"kind":"shape","id":"sh/s7i90nuh","slide":1,"bbox":[432,329,32,0]}
+{"kind":"shape","id":"sh/t8ratsb2","slide":1,"bbox":[666,329,32,0]}
+{"kind":"shape","id":"sh/6l0rydcb","slide":1,"bbox":[924,329,32,0]}
+{"kind":"textbox","id":"sh/7m9sritw","slide":1,"name":"shirt-template","text":"Shirt Physics Template","textPreview":"Shirt Physics Template","textChars":22,"textLines":1,"bbox":[728,522,166,54]}
+{"kind":"shape","id":"sh/8be9o3ux","slide":1,"bbox":[811,484,0,38]}
+{"kind":"textbox","id":"sh/9cnqhobi","slide":1,"name":"progress-label","text":"작업 진행률 polling","textPreview":"작업 진행률 polling","textChars":14,"textLines":1,"bbox":[86,526,310,28]}
+{"kind":"shape","id":"sh/r6dcn6d0","slide":1,"bbox":[138,484,208,24]}
+{"kind":"textbox","id":"sh/q54bu1wf","slide":1,"name":"takeaway","text":"사용자별 신체 치수 → 개인 아바타 GLB → 물리 시뮬레이션 셔츠 GLB 생성","textPreview":"사용자별 신체 치수 → 개인 아바타 GLB → 물리 시뮬레이션 셔츠 GLB 생성","textChars":44,"textLines":1,"bbox":[176,620,928,52]}
+{"kind":"notes","id":"nt/gqlilr","slide":1,"text":""}
